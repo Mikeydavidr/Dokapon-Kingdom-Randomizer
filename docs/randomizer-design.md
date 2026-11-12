@@ -233,7 +233,7 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     the **weapon**, not a random slot. Together with Rust (always the first existing of weapon, shield, accessory) there is **no random slot choice anywhere**; the
     earlier idea that breaks pick a random slot was wrong. Unbreakable only needs to cover: Rust's fall-through order, and Waterfall's weapon-only chance.
   - **Waterfall tested (2025-11-12).** Used by a *player* (skill id written into the Thief byte): the 1/6 HP drop works, no water animation, and 0 breaks in at least 18 uses plus
-    two 4-minute debugger windows. Cast by a *monster* (the fish) at a player: the weapon broke (once the player's HP was raised so it kept casting). So the break exists for
+    two 4-minute debugger windows. Cast by a *monster* (the fish) at a player: the weapon broke on the 6th cast of the third window (message "Player 2's Knife broke"; one earlier cast in the previous window did not break), so roughly 1 break in 7 casts, consistent with a low chance. So the break exists for
     monsters; for players it is missing or gated. Skills are probably script-driven (the large switch at `0x14033a0ec` is a script-bytecode decoder, not a skill table).
   - **Break application code:** `0x1401EC960` is a generic "apply effect to player" routine, switch on a type byte `[rdx+1]`; its first cases zero `player+0xBE/0xBF/0xC0` (weapon/shield/
     accessory) and return a result mask for the message (1 weapon, 2 shield). It is called from the end-of-fight copy-back loop at `0x14017C500` (twice, once per combatant, from a
