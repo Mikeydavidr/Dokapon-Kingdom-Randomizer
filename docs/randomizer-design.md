@@ -211,7 +211,15 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     Test: install the mod, start a new game, cast Rust and use Waterfall on a player with all three slots filled, repeat many times and count
     which slot breaks. The game also sets collection bitsets (`B+0x3D8C` weapons, `+0x3D98` shields, `+0x3DA0` accessories) when equipment is
     assigned; the stash design should keep those in mind.
-  - Open: whether the choice of *which* slot breaks (weapon, shield or accessory) is random per ability. If so, an unbreakable item
+  - **Tested live (2025-11-12, `tools/live/players.py` poke/dump):** the start-abilities hex mod above was wrong and has been removed from the
+    test exe. Real layout: `player+0xC2` = equipped offense magic, `+0xC3` = equipped defense magic (default Pickpocket 0x16 and M Guard 1; the save
+    loader's keys are `mOffnsMgc` then `mDffnsMgc`). Poking 23 into `+0xC2` shows Rust in the crossed-swords slot; poking 23 into `+0xC3` blanks the
+    defense slot (ids are per slot). `+0xC1` has no visible effect, `+0x74` is not a known-spell bitset. Rust breaks in a **fixed order: weapon,
+    then shield, then accessory**, never random (7 casts: weapon x5 while a weapon existed, shield x2 once weapons were gone, accessory x2 once both were
+    gone). An M Guard block stops the cast with no break. So Unbreakable on the weapon makes Rust fall through to the shield, unless the order check is
+    made to skip it.
+  - Still open: Waterfall's slot and order (the observed "random" breaks may come from it or from another punishment), and the message when nothing is left.
+  - (superseded) whether the choice of *which* slot breaks (weapon, shield or accessory) is random per ability. If so, an unbreakable item
     should make the ability pick among the other slots; otherwise it just fails.
 - **Saves are not a raw struct dump.** `SaveData/game%02d.dat` files are 5.6-9 KB, vary in size and have near-8-bit entropy
   (compressed or encrypted; the first four bytes are `01 01 01 01`). Four player structs alone are `4 x 0x508` = 5 KB, so the save
