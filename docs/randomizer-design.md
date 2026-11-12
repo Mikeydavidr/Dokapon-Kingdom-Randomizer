@@ -219,6 +219,10 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     gone). An M Guard block stops the cast with no break. So Unbreakable on the weapon makes Rust fall through to the shield, unless the order check is
     made to skip it.
   - Rust with nothing left to break is silent: no message, no animation, the attack just resolves. (So "failed to break anything!" is not shown for Rust; an Unbreakable item would need its own check or message.)
+  - **Battle skill byte found (2026-11-12, `tools/live/snap.py` before/after the job-level skill prompt):** the equipped Battle Skill is one byte per class in
+    an array starting near `player+0x7C` (Thief = `+0x8A`; a player with Warrior-type class had Muscle at `+0x7E`), holding a skill id from the stageBase skill table
+    (Charge 1, Muscle 2, ... Steal 19, Breath 37, **Waterfall 38**, Brimstone 39 ...). Skills only advance through the prompt, they can't be swapped in a menu.
+    Poking 38 into the Thief byte made the panel show Waterfall, so **monster skills can be given to players by writing the id**. Whether it works in battle is untested.
   - Still open: Waterfall's slot and order (the observed "random" breaks may come from it or from another punishment).
   - (superseded) whether the choice of *which* slot breaks (weapon, shield or accessory) is random per ability. If so, an unbreakable item
     should make the ability pick among the other slots; otherwise it just fails.
