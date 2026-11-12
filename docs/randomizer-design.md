@@ -232,7 +232,14 @@ Static scan of every instruction that reads an item id (`.text` of the current e
   - **Waterfall (from its in-game description, user-reported):** "reduces current enemy HP by 1/6, and sometimes breaks their weapon". So it is a *chance* to break
     the **weapon**, not a random slot. Together with Rust (always the first existing of weapon, shield, accessory) there is **no random slot choice anywhere**; the
     earlier idea that breaks pick a random slot was wrong. Unbreakable only needs to cover: Rust's fall-through order, and Waterfall's weapon-only chance.
-  - Still open: Waterfall's break odds, and whether it fires from a player (the byte shows it; battle use untested).
+  - **Waterfall tested (2025-11-12).** Used by a *player* (skill id written into the Thief byte): the 1/6 HP drop works, no water animation, and 0 breaks in at least 18 uses plus
+    two 4-minute debugger windows. Cast by a *monster* (the fish) at a player: the weapon broke (once the player's HP was raised so it kept casting). So the break exists for
+    monsters; for players it is missing or gated. Skills are probably script-driven (the large switch at `0x14033a0ec` is a script-bytecode decoder, not a skill table).
+  - **Break application code:** `0x1401EC960` is a generic "apply effect to player" routine, switch on a type byte `[rdx+1]`; its first cases zero `player+0xBE/0xBF/0xC0` (weapon/shield/
+    accessory) and return a result mask for the message (1 weapon, 2 shield). It is called from the end-of-fight copy-back loop at `0x14017C500` (twice, once per combatant, from a
+    result list at `battle+0x150`; the same loop clamps HP to 9999 at `0x14017CB7A`), and from `0x1401920F0` and `0x14019C340`. The break and its chance are therefore decided during the
+    fight (a result record is queued), not here. Debugger tool: `tools/live/watch_bytes.py <pid> <secs> --player N --poff 0x3c,0xbe,0xbf,0xc0 --writes`.
+  - Still open: where the fight queues the weapon-break record and rolls its chance, and why it is not queued for a player-cast Waterfall.
   - (superseded) whether the choice of *which* slot breaks (weapon, shield or accessory) is random per ability. If so, an unbreakable item
     should make the ability pick among the other slots; otherwise it just fails.
 - **Saves are not a raw struct dump.** `SaveData/game%02d.dat` files are 5.6-9 KB, vary in size and have near-8-bit entropy

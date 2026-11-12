@@ -1,6 +1,6 @@
 """Log which instructions of the RUNNING game touch a few bytes (hardware read/write watchpoints), to find the code behind a feature.
 
-usage: python watch_bytes.py <pid> <seconds> [--acc ID] [--player N] [--out FILE]
+usage: python watch_bytes.py <pid> <seconds> [--acc ID] [--player N] [--poff 0x3c,0xbe,..] [--writes] [--out FILE]
 Attaches as a debugger, watches (all threads, 1 byte each): the player's equipped accessory byte (+0xC0), the accessory's id byte
 (+0x140) and its chance byte (+0x139) in the item structs (see docs/item-records-and-effects.md section 3), and logs every hit as
 "seconds since start, watch, address of the next instruction (relative to the exe base)". Detaches cleanly at the end (the game is
@@ -21,6 +21,8 @@ ap.add_argument("seconds", type=float)
 ap.add_argument("--acc", type=lambda s: int(s, 0), default=0x13)
 ap.add_argument("--player", type=int, default=0)
 ap.add_argument("--player-byte", action="store_true", help="also watch the player's accessory byte (read every frame: slow)")
+ap.add_argument("--poff", default="", help="comma list of player-struct offsets to watch INSTEAD of the accessory bytes (e.g. 0x3c,0xbe,0xbf,0xc0); max 4")
+ap.add_argument("--writes", action="store_true", help="trigger on writes only (reads are ignored)")
 ap.add_argument("--out", default=None)
 opts = ap.parse_args()
 
@@ -33,6 +35,8 @@ slot = acc_slots(base)[args.acc]
 targets = [("accessory id", slot + 0x140), ("accessory chance", slot + 0x139)]
 if args.player_byte:
     targets.append(("player accessory", base + PLAYERS + args.player * PLAYER_STRIDE + 0xC0))
+if opts.poff:
+    targets = [(f"p{args.player}+{int(o, 0):#x}", base + PLAYERS + args.player * PLAYER_STRIDE + int(o, 0)) for o in opts.poff.split(",")][:4]
 exe = exe_base()
 print(f"B = {base:#x}; watching " + ", ".join(f"{n} @ {a:#x}" for n, a in targets))
 
@@ -67,7 +71,7 @@ def set_debug_regs(tid: int, on: bool) -> bool:
         for i, (_, a) in enumerate(targets):
             if on:
                 ctypes.c_uint64.from_address(addr + 0x48 + 8 * i).value = a
-                dr7 |= (1 << (2 * i)) | (3 << (16 + 4 * i))
+                dr7 |= (1 << (2 * i)) | ((1 if opts.writes else 3) << (16 + 4 * i))
         ctypes.c_uint64.from_address(addr + 0x70).value = dr7
         ctypes.c_uint64.from_address(addr + 0x68).value = 0
         if k.SetThreadContext(th, addr):
