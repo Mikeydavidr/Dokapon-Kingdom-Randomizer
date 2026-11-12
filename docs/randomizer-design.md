@@ -218,7 +218,8 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     then shield, then accessory**, never random (7 casts: weapon x5 while a weapon existed, shield x2 once weapons were gone, accessory x2 once both were
     gone). An M Guard block stops the cast with no break. So Unbreakable on the weapon makes Rust fall through to the shield, unless the order check is
     made to skip it.
-  - Still open: Waterfall's slot and order (the observed "random" breaks may come from it or from another punishment), and the message when nothing is left.
+  - Rust with nothing left to break is silent: no message, no animation, the attack just resolves. (So "failed to break anything!" is not shown for Rust; an Unbreakable item would need its own check or message.)
+  - Still open: Waterfall's slot and order (the observed "random" breaks may come from it or from another punishment).
   - (superseded) whether the choice of *which* slot breaks (weapon, shield or accessory) is random per ability. If so, an unbreakable item
     should make the ability pick among the other slots; otherwise it just fails.
 - **Saves are not a raw struct dump.** `SaveData/game%02d.dat` files are 5.6-9 KB, vary in size and have near-8-bit entropy
