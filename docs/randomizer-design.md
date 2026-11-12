@@ -57,6 +57,12 @@ d) **Candidate new effects.** *Unbreakable* (the item never breaks; for weapons,
 - Change which three classes you start with (for example Alchemist, Monk, Cleric). With static abilities each class keeps its
   empowered abilities; otherwise they roll or shuffle.
 - Randomize per-level stat growth, skill costs and unlock levels.
+- **Skill tree (user idea, 2025-11-12):** change the *starting* Battle Skill and which skill each class unlocks. Facts so far: the equipped skill is a per-class
+  byte near `player+0x7C` (Thief `+0x8A`) holding a skill id from the stageBase skill table; skills only advance through the job-level prompt; later classes can
+  use skills unlocked earlier. To do: find where the prompt picks the next skill (a per-class chain or table), where the starting skill (Charge) is set, and how
+  the "unlocked skills" are stored per player. Skill records are `[id][byte][byte][category] name`; e.g. Charge 100/0x19/1, Steal 100/0x0F/1, Rob 50/0x00/2, Waterfall
+  100/0x00/3 (meaning of the bytes is not yet verified; the first looks like a chance or cost). A skill's proc odds beyond that are compiled into the code
+  (as with weapons and shields), so changing Waterfall's weapon-break chance needs a patch once the roll site is found.
 
 ### 1.4 Monsters
 
