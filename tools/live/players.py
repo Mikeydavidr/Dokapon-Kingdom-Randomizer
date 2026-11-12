@@ -3,6 +3,8 @@
 usage: python players.py <pid> show
        python players.py <pid> equip PLAYER ACCESSORY_ID [--chance PERCENT]      (accessory id 0 = take it off)
        python players.py <pid> chance ACCESSORY_ID PERCENT
+       python players.py <pid> dump [PLAYER]                  (hex of the player struct's 0x60..0xD8: ids, ability slots, known-bitsets)
+       python players.py <pid> poke PLAYER OFFSET VALUE       (write one byte at player+OFFSET; for finding which byte is which UI slot)
 show prints the week and weekday (exe global RVA 0x8A8408 -> state + 0x20, week u16 at +0x1C, weekday u16 at +0x1E, Sun 0), the
 players (game state base B + 0x24A0, stride 0x508: control byte +0x70, weapon/shield/accessory ids at +0xBE/+0xBF/+0xC0) and the
 accessory structs (B + 0x35598, stride 0x148, id +0x140, chance +0x139) that hold an id. B is not fixed: it is found by the
@@ -17,9 +19,10 @@ import struct
 
 ap = argparse.ArgumentParser()
 ap.add_argument("pid", type=int)
-ap.add_argument("action", choices=["show", "equip", "chance"])
+ap.add_argument("action", choices=["show", "equip", "chance", "dump", "poke"])
 ap.add_argument("a", nargs="?", type=lambda s: int(s, 0))
 ap.add_argument("b", nargs="?", type=lambda s: int(s, 0))
+ap.add_argument("c", nargs="?", type=lambda s: int(s, 0))
 ap.add_argument("--chance", type=int, default=None)
 args = ap.parse_args()
 
@@ -119,6 +122,19 @@ if args.action == "show":
     for aid, addr in sorted(accs.items()):
         name = read(addr + 0x14, 24).split(b"\0")[0].decode("ascii", "replace")
         print(f"accessory {aid:#04x}: chance {read(addr + 0x139, 1)[0]:3d}  {name!r}")
+    raise SystemExit
+
+if args.action == "dump":
+    for n in ([args.a] if args.a is not None else range(4)):
+        p = read(player_addr(base, n), PLAYER_STRIDE)
+        print(f"player {n}:")
+        for o in range(0x60, 0xD8, 16):
+            print(f"  +{o:#05x}  " + " ".join(f"{b:02x}" for b in p[o:o + 16]))
+    raise SystemExit
+
+if args.action == "poke":
+    write(player_addr(base, args.a) + args.b, bytes([args.c]))
+    print(f"player {args.a} +{args.b:#x} = {args.c:#x}")
     raise SystemExit
 
 if args.action == "equip":
