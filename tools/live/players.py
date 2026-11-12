@@ -3,7 +3,7 @@
 usage: python players.py <pid> show
        python players.py <pid> equip PLAYER ACCESSORY_ID [--chance PERCENT]      (accessory id 0 = take it off)
        python players.py <pid> chance ACCESSORY_ID PERCENT
-       python players.py <pid> dump [PLAYER]                  (hex of the player struct's 0x60..0xD8: ids, ability slots, known-bitsets)
+       python players.py <pid> dump [PLAYER [START END]]                (hex of the player struct's 0x60..0xD8: ids, ability slots, known-bitsets)
        python players.py <pid> poke PLAYER OFFSET VALUE       (write one byte at player+OFFSET; for finding which byte is which UI slot)
 show prints the week and weekday (exe global RVA 0x8A8408 -> state + 0x20, week u16 at +0x1C, weekday u16 at +0x1E, Sun 0), the
 players (game state base B + 0x24A0, stride 0x508: control byte +0x70, weapon/shield/accessory ids at +0xBE/+0xBF/+0xC0) and the
@@ -128,7 +128,7 @@ if args.action == "dump":
     for n in ([args.a] if args.a is not None else range(4)):
         p = read(player_addr(base, n), PLAYER_STRIDE)
         print(f"player {n}:")
-        for o in range(0x60, 0xD8, 16):
+        for o in range(args.b if args.b is not None else 0x60, args.c if args.c is not None else 0xD8, 16):
             print(f"  +{o:#05x}  " + " ".join(f"{b:02x}" for b in p[o:o + 16]))
     raise SystemExit
 
