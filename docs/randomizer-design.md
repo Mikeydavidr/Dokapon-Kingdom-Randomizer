@@ -223,7 +223,10 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     an array starting near `player+0x7C` (Thief = `+0x8A`; a player with Warrior-type class had Muscle at `+0x7E`), holding a skill id from the stageBase skill table
     (Charge 1, Muscle 2, ... Steal 19, Breath 37, **Waterfall 38**, Brimstone 39 ...). Skills only advance through the prompt, they can't be swapped in a menu.
     Poking 38 into the Thief byte made the panel show Waterfall, so **monster skills can be given to players by writing the id**. Whether it works in battle is untested.
-  - Still open: Waterfall's slot and order (the observed "random" breaks may come from it or from another punishment).
+  - **Waterfall (from its in-game description, user-reported):** "reduces current enemy HP by 1/6, and sometimes breaks their weapon". So it is a *chance* to break
+    the **weapon**, not a random slot. Together with Rust (always the first existing of weapon, shield, accessory) there is **no random slot choice anywhere**; the
+    earlier idea that breaks pick a random slot was wrong. Unbreakable only needs to cover: Rust's fall-through order, and Waterfall's weapon-only chance.
+  - Still open: Waterfall's break odds, and whether it fires from a player (the byte shows it; battle use untested).
   - (superseded) whether the choice of *which* slot breaks (weapon, shield or accessory) is random per ability. If so, an unbreakable item
     should make the ability pick among the other slots; otherwise it just fails.
 - **Saves are not a raw struct dump.** `SaveData/game%02d.dat` files are 5.6-9 KB, vary in size and have near-8-bit entropy
