@@ -121,6 +121,15 @@ class CrossKindTest(unittest.TestCase):
         for sid in range(ck.SHIELD_TABLE_SIZE):
             self.assertEqual(run(h, sid, 7, 2)[0], sid)       # with empty weapon/accessory tables nothing changes
 
+    def test_vanilla_shield_table_lets_the_weapon_through(self):
+        shield = ck.vanilla_shield_table()
+        self.assertEqual(shield[1], 0)                       # Wooden Shield has no effect
+        self.assertEqual(shield[21], 21)                     # Binder keeps its own
+        h = ck.build_helper(shield, bytes([0, 21] + [0] * 66), bytes(ck.ACCESSORY_TABLE_SIZE))
+        self.assertEqual(run(h, 1, 1, None)[0], 21)          # Wooden Shield + a weapon (id 1) that carries Binder
+        self.assertEqual(run(h, 1, 2, None)[0], 0)
+        self.assertEqual(run(h, 20, 1, None)[0], 20)         # a real shield effect still wins
+
     def test_layout(self):
         h = self.helper()
         self.assertEqual(h.shield_at % 16, 0)

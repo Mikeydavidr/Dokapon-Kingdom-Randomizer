@@ -79,5 +79,15 @@ def build_helper(shield: list[int] | bytes, weapon: list[int] | bytes, accessory
 
 
 def identity_shield_table() -> bytes:
-    """Every shield id maps to itself, as in the vanilla dispatcher."""
+    """Every shield id maps to itself, as the vanilla dispatcher reads it. NOT what the priority rule wants: ids that have no effect
+    must be 0 or they would always beat the weapon and accessory tables. Use vanilla_shield_table() for the helper."""
     return bytes(range(SHIELD_TABLE_SIZE))
+
+
+def vanilla_shield_table() -> bytes:
+    """Shield id -> its own effect id when it has one (15, 20, 21, 30, 31, 32, 36, 38, 39), else 0 (no effect)."""
+    from . import shield_effects
+    table = bytearray(SHIELD_TABLE_SIZE)
+    for sid, eff in shield_effects.vanilla_assignment().items():
+        table[sid] = eff
+    return bytes(table)
