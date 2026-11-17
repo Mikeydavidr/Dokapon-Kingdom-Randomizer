@@ -70,6 +70,11 @@ d) **Candidate new effects.** *Unbreakable* (the item never breaks; for weapons,
     plus flags). (3) stageBase has the class list (names at `0x182BC..`, id then name, ids 0.. in the order Warrior, Magician, Thief, Cleric, Spellsword, Alchemist, Ninja, Monk) and the class
     stat rows (`0xCD60..`, each class twice, then growth bytes), and the skill table (`0x159F0..`, Charge 1 ... Delete/Strikeout), but **no class-to-skill link has been found in the data**:
     the chain and unlock levels are probably in code or in a table I have not located. Dead end avoided: matches for `[reg+idx*8+0x78]` in the exe are UI widget arrays, not the player.
+    **Exe and data search (2025-11-17):** the skill prompts are scripted text in stageBase (`0x36568` "You've already learned a battle skill...", `0x365B4` "Do you want to change the battle skill
+    from {v30} to {v31}?", `0x36604` "Your new battle skill is {v31}!", `0x480B0` "{v30} mastered the {v31} job!"; help text: "Different jobs gain different skills", "6 levels for each job"), with the
+    old and new skill passed as script variables 30 and 31. The exe has only UI strings for Battle/Field/Monster Skill. A byte-run search for per-job skill lists (`13 14 15`, `01 02 03 04`) found only
+    image-decoding tables, and the original C# randomizer (`Randomizer.cs`) only randomizes class base stats, level-ups, salary and capacity (stageBase offsets `0x184A8`, `0x18608`, `0x18A08`,
+    `0x188A8` for the Wii-era file; PC offsets differ). So the chain is not a plain table I can find statically; it is probably script logic or computed.
     Next steps: a live dump of both players with each one's class and job level written down, to map record index to class; then a write watch on the record's skill byte during a job-level
     prompt (the debugger tool now takes `--poff`/`--writes`) to find the code that picks the upgrade, and read that code for the chain.
 
