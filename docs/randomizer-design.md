@@ -224,6 +224,10 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     then shield, then accessory**, never random (7 casts: weapon x5 while a weapon existed, shield x2 once weapons were gone, accessory x2 once both were
     gone). An M Guard block stops the cast with no break. So Unbreakable on the weapon makes Rust fall through to the shield, unless the order check is
     made to skip it.
+  - **Start-abilities mod rewritten (2025-11-17):** `dokapon_rando/start_abilities.py` now just changes the default offense magic. The game fills an empty `+0xC2` with 0x16 (Pickpocket) at
+    `0x1401105C4` and `0x140110B34`; writing 23 into the last byte of those two instructions makes every new player start with Rust. No code cave, no bitset write (the old cave
+    wrote the wrong bytes and probably caused the bald hairstyle; the vanilla game does not start bald). Defense magic and the Battle Skill are not touched (skill: see the skill-tree item).
+    Not yet played: the two sites are the ones that produced the starting Pickpocket and M Guard, which is why they should be the new-game fill.
   - Rust with nothing left to break is silent: no message, no animation, the attack just resolves. (So "failed to break anything!" is not shown for Rust; an Unbreakable item would need its own check or message.)
   - **Battle skill byte found (2026-11-12, `tools/live/snap.py` before/after the job-level skill prompt):** the equipped Battle Skill is one byte per class in
     an array starting near `player+0x7C` (Thief = `+0x8A`; a player with Warrior-type class had Muscle at `+0x7E`), holding a skill id from the stageBase skill table
