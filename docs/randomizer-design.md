@@ -284,6 +284,12 @@ Open, in the order to do them:
 3. **Accessory effect inventory:** one row per accessory (id, name, hook, site, chance source, passive or not), so the accessory
    table can be designed. Needs live checks for the passive ones (needs the game and a controller; deferred).
 4. **Cross-kind proof of concept:** a Wooden Sword that carries the Mirror reflect effect, via the helper in 2.3. Needs a live test.
+   *Built (2025-11-17), not installed:* `dokapon_rando/cross_kind.py` generates the `defend`-hook helper, a drop-in for the shield id read at site A (`0x1401786E6`): it returns the first
+   non-zero effect from the shield's table, then the defender's weapon (`[action+0x90]`, id at `+0x14A`), then the accessory (`[action+0xA0]`, id at `+0x140`). 96 bytes of code plus three tables
+   (48 + 68 + 40) = 252 bytes, so it needs the extra section (`tools/testpatch/add_section.py`); the 128 bytes of `.text` slack are not enough. `tests/test_cross_kind.py` runs the code through a
+   small interpreter on fake structs (priority order, empty slots, null pointers, registers restored). Still to do: wire it into a hex mod with the call at site A, confirm `[r8+0x90]`/`[r8+0xA0]`
+   in play (a live test: give a weapon a shield effect and have the defender be hit), check what r8 holds at the other two shield-id sites (B, C) before extending it, and the same helper for
+   the `attack` hook (weapon effect function reads `[action+0x18]`). Effects that assume an owner (Cursed, Dark) must pass the cross-kind test before `movable` is set.
 5. **New effect proof of concept:** one new effect (for example a flat damage bonus) added as a new table entry.
 
 Things that need the game running are queued behind the user being at the machine with a controller. The hardware-watch tools in
