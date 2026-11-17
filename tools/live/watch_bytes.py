@@ -22,6 +22,7 @@ ap.add_argument("--acc", type=lambda s: int(s, 0), default=0x13)
 ap.add_argument("--player", type=int, default=0)
 ap.add_argument("--player-byte", action="store_true", help="also watch the player's accessory byte (read every frame: slow)")
 ap.add_argument("--poff", default="", help="comma list of player-struct offsets to watch INSTEAD of the accessory bytes (e.g. 0x3c,0xbe,0xbf,0xc0); max 4")
+ap.add_argument("--exec", default="", help="comma list of code VAs (hex) to break on at execution INSTEAD of data watches; max 4 in total")
 ap.add_argument("--writes", action="store_true", help="trigger on writes only (reads are ignored)")
 ap.add_argument("--out", default=None)
 opts = ap.parse_args()
@@ -38,6 +39,8 @@ if args.player_byte:
 if opts.poff:
     targets = [(f"p{args.player}+{int(o, 0):#x}", base + PLAYERS + args.player * PLAYER_STRIDE + int(o, 0)) for o in opts.poff.split(",")][:4]
 exe = exe_base()
+if opts.exec:
+    targets = [(f"exec {v}", exe + int(v, 16) - 0x140000000) for v in opts.exec.split(",")][:4]
 print(f"B = {base:#x}; watching " + ", ".join(f"{n} @ {a:#x}" for n, a in targets))
 
 k.DebugActiveProcess.argtypes = [wt.DWORD]
@@ -69,9 +72,10 @@ def set_debug_regs(tid: int, on: bool) -> bool:
     if k.GetThreadContext(th, addr):
         dr7 = 0
         for i, (_, a) in enumerate(targets):
+            targets_exec = {n for n, _a in targets if n.startswith('exec')}
             if on:
                 ctypes.c_uint64.from_address(addr + 0x48 + 8 * i).value = a
-                dr7 |= (1 << (2 * i)) | ((1 if opts.writes else 3) << (16 + 4 * i))
+                dr7 |= (1 << (2 * i)) | ((0 if _ in targets_exec else (1 if opts.writes else 3)) << (16 + 4 * i))
         ctypes.c_uint64.from_address(addr + 0x70).value = dr7
         ctypes.c_uint64.from_address(addr + 0x68).value = 0
         if k.SetThreadContext(th, addr):
@@ -129,6 +133,7 @@ try:
                         if dr6 >> i & 1:
                             hits[(name, rip - exe)].append(time.time() - t0)
                     ctypes.c_uint64.from_address(addr + 0x68).value = 0
+                    ctypes.c_uint32.from_address(addr + 0x44).value |= 0x10000      # resume flag: step over an execute breakpoint
                     k.SetThreadContext(th, addr)
                 if th:
                     k.CloseHandle(th)
