@@ -63,6 +63,15 @@ d) **Candidate new effects.** *Unbreakable* (the item never breaks; for weapons,
   the "unlocked skills" are stored per player. Skill records are `[id][byte][byte][category] name`; e.g. Charge 100/0x19/1, Steal 100/0x0F/1, Rob 50/0x00/2, Waterfall
   100/0x00/3 (meaning of the bytes is not yet verified; the first looks like a chance or cost). A skill's proc odds beyond that are compiled into the code
   (as with weapons and shields), so changing Waterfall's weapon-break chance needs a patch once the roll site is found.
+  - **Skill-tree trace, first pass (2025-11-17, static + the live dumps).** (1) The player's class data repeats in **12-byte records starting at `player+0x7C`**:
+    `[01 01 <equipped skill id> 00] [..4 bytes..] [..4 bytes..]`; the skill byte is offset 2 (record 0 `+0x7E`, record 1 `+0x8A`). A Charge to Steal upgrade changed record 1; a Charge to
+    Muscle upgrade changed record 0. Which record belongs to which class is not yet known (a Thief had its Steal in record 1, so records are not simply indexed by the stageBase class id
+    Warrior 0, Magician 1, Thief 2, Cleric 3 ...; they may be indexed by the player's class slot). (2) The first dword at `player+0x78` holds the job level in bits 4-11 (`0x25` = level 2
+    plus flags). (3) stageBase has the class list (names at `0x182BC..`, id then name, ids 0.. in the order Warrior, Magician, Thief, Cleric, Spellsword, Alchemist, Ninja, Monk) and the class
+    stat rows (`0xCD60..`, each class twice, then growth bytes), and the skill table (`0x159F0..`, Charge 1 ... Delete/Strikeout), but **no class-to-skill link has been found in the data**:
+    the chain and unlock levels are probably in code or in a table I have not located. Dead end avoided: matches for `[reg+idx*8+0x78]` in the exe are UI widget arrays, not the player.
+    Next steps: a live dump of both players with each one's class and job level written down, to map record index to class; then a write watch on the record's skill byte during a job-level
+    prompt (the debugger tool now takes `--poff`/`--writes`) to find the code that picks the upgrade, and read that code for the chain.
 
 ### 1.4 Monsters
 
