@@ -326,7 +326,7 @@ the Dark effect carried by the Knife: **a weapon can carry a shield-hook effect 
 `[action+0xA0]` (the defender's accessory) is right too: **the defend hook now works from a shield, a weapon and an accessory** through the helper (accessory entry reset to 0 afterwards).
 **Sun (2025-11-18, `tools/live/poke_code.py` forced its roll byte at `0x14017883F` from 0x0C to 0x65 = always):** Knife table entry = Sun (31), both players at HP 100, wearing a Knife and a Wooden Shield (no
 shield effect), one defended round each in a PvP fight (Pickpocket then Defend): both ended at **HP 9997** (max 9999), so Sun, a shield effect that heals the wielder on Defend, fires from a **weapon** through the
-helper, for both players. Why 9997 and not 9999 is unexplained (2 short; Dark was not set; possibly the heal is computed before a 2 HP adjustment or the displayed max differs). Roll byte and table restored
+helper, for both players. Why 9997 and not 9999: the user's explanation (likely right, not yet tested) is that Defend procs the heal to full first and the attacker's Pickpocket damage then goes through; with both players at MG 1 that damage is tiny (2). Check: raise the defender's MG to about 200 and expect exactly 9999. Roll byte and table restored
 afterwards. Odds were forced, so the 12 percent proc itself is still the compiled value, not the record's.
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
