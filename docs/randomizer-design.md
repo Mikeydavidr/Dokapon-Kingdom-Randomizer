@@ -324,6 +324,10 @@ the Dark effect carried by the Knife: **a weapon can carry a shield-hook effect 
 2 x level, which is why it is convincing). Still to do: accessory table entry, effects that need the defender/wielder to differ (Cursed, Dark vs Sun), the attack-hook half, and odds from the record.
 **Accessory (2025-11-18):** Power Gloves (accessory id 1) on Player 2 with the helper's accessory table entry 1 = Dark (38), Knife entry 0, same Rogue fight (Pickpocket then Defend): HP 9999 to **9997**. So
 `[action+0xA0]` (the defender's accessory) is right too: **the defend hook now works from a shield, a weapon and an accessory** through the helper (accessory entry reset to 0 afterwards).
+**Sun (2025-11-18, `tools/live/poke_code.py` forced its roll byte at `0x14017883F` from 0x0C to 0x65 = always):** Knife table entry = Sun (31), both players at HP 100, wearing a Knife and a Wooden Shield (no
+shield effect), one defended round each in a PvP fight (Pickpocket then Defend): both ended at **HP 9997** (max 9999), so Sun, a shield effect that heals the wielder on Defend, fires from a **weapon** through the
+helper, for both players. Why 9997 and not 9999 is unexplained (2 short; Dark was not set; possibly the heal is computed before a 2 HP adjustment or the displayed max differs). Roll byte and table restored
+afterwards. Odds were forced, so the 12 percent proc itself is still the compiled value, not the record's.
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
 ### 3.1 Test harness (2025-11-18)
