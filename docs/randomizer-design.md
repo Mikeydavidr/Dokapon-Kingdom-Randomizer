@@ -246,6 +246,11 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     equipped, and the second cast (the other way round) broke the **accessory** of the other player, again with a weapon and shield present. So the break order is NOT a fixed weapon, shield, accessory
     order. The earlier run (weapon x5 while a weapon existed, then shield x2, then accessory x2) is consistent with a *weighted random pick among the items that exist* (for example weapon most
     likely). Treat the slot choice as random with unknown weights until more samples are in; this is back to the user's original impression. Unbreakable still has to handle "pick again among the others".
+  - **Rust slot weights, scripted run (2025-11-18, `tools/live/rust_samples.py`, 20 casts + 2 by hand, all three slots present each time, Defend chosen by the target):**
+    strong Knife and weak shield: weapon 8, shield 2; weak Knife and strong shield: weapon 8, shield 1, accessory 1; both strong (by hand): shield 1, accessory 1. Total 22: **weapon 16, shield 4,
+    accessory 2**. The user's idea that Rust targets the more *valuable* item (by ATK/DEF) is **not supported**: swapping which of the two is strong did not move the result. The pick looks like a
+    weighted random choice among the slots that exist, roughly 70 / 20 / 10 percent for weapon / shield / accessory (small sample, error bars are wide). The Crystal Choker was the accessory
+    throughout, so the accessory's own price or tier is untested. When a slot is empty the pick still falls through to the others (seen earlier).
   - Rust with nothing left to break is silent: no message, no animation, the attack just resolves. (So "failed to break anything!" is not shown for Rust; an Unbreakable item would need its own check or message.)
   - **Battle skill byte found (2026-11-12, `tools/live/snap.py` before/after the job-level skill prompt):** the equipped Battle Skill is one byte per class in
     an array starting near `player+0x7C` (Thief = `+0x8A`; a player with Warrior-type class had Muscle at `+0x7E`), holding a skill id from the stageBase skill table
