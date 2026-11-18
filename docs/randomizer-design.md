@@ -316,6 +316,9 @@ The test exe (new `.dkmod` section, helper called at the shield-id read `0x14017
 live (`cross_table.py <pid> weapon 1 EFFECT` rewrites the table byte in the running game). No crash, so the helper code and its reads of `[action+0x90]` are at least not faulting (a null or wrong pointer would have been
 skipped by the null check, so this does not prove the offset). **Effect not yet proven:** with Dark on the Knife, Player 1's HP read 9997/9999 after one defended round (2 = Dark's 2 x level), but in a later round with
 the same setting HP fell by 199, probably the Magician's own attack. Needs an A/B with the table set to 0 for the control, or a deterministic effect (Athena's halving a known magic hit, Sun healing on Defend).
+**A/B, first half (2025-11-18):** Knife table entry = Dark (38); Player 2 defended one round against a Rogue (ATK 7) with DEF 999 and ended on HP 9997 (from 9999): exactly Dark's 2 x level 1, and the Rogue
+cannot do damage through DEF 999. This is the first sign that the weapon-carried shield effect fires through the helper. The control (entry 0, same fight type, expect 9999) is not done yet: a blind key sequence
+sent while the next turn started landed Player 1 in a lost Magician fight (it dropped 288G), so rerun the control with a screenshot check before every key.
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
 ### 3.1 Test harness (2025-11-18)
