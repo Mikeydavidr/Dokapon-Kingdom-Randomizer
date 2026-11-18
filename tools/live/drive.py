@@ -6,6 +6,10 @@ The game reads the keyboard through DirectInput, which ignores key events that c
 scan code (KEYEVENTF_SCANCODE). Plain virtual-key events (what most automation tools send) do nothing. Arrow keys are "extended" keys.
 Needs an unlocked desktop session; the game window is brought to the front first. Found 2025-11-18: Enter skips the intro, Enter opens the
 menu, Up/Down move, Enter confirms (menu: START > Offline Mode / Room Creation / Room Search, so avoid pressing Enter on the online entries).
+New-game flow (Offline Mode), keys that worked: Backspace = back, Up/Down/Left/Right move (the weeks odometer: Left/Right pick a digit, Up/Down change it), Enter confirms,
+E = the "Press E!" / next-message key (turn order, tutorials). Screens in order: START > Offline Mode > Mode (Story / Normal / Battle Royale; Normal has no extra scenes) >
+# of weeks (010) > Starting Level (Level 1) > # of players (2 Players) > Player Setup per player (Down x5 = Finish) > Controller Settings (set BOTH players to Keyboard with Right/Down,
+so the physical controller is not used) > Final Check (Yes) > Order (E, E) > intro text (E ...) > Field Explanation > Player 2's turn. After the board loads, tools/live/players.py shows the state.
 Esc on the title menu opens "Quit the game?" (hand starts on No; Enter on No returns). The hints say H opens keyboard settings, so the key bindings are not final here.
 """
 import argparse
