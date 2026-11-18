@@ -78,7 +78,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "mixed":
         from . import mixed
         from .cross_pool import MixedSettings
-        s = MixedSettings(effects=(tuple(EFFECTS) if args.effects == "all" else tuple(int(x) for x in args.effects.split(",") if x and x != "none")), copies=args.copies, kinds=tuple(k for k in args.kinds.split(",") if k), keep_shield_effects=args.keep_shield_effects,
+        from .shield_effects import EFFECTS
+        shield_fx = tuple(EFFECTS) if args.effects == "all" else tuple(int(x) for x in args.effects.split(",") if x and x != "none")
+        attack_fx = tuple(range(22)) if args.attack_effects == "all" else tuple(int(x) for x in args.attack_effects.split(",") if x)
+        s = MixedSettings(effects=shield_fx, attack_effects=attack_fx, keep_weapon_effects=not args.no_keep_weapon_effects, copies=args.copies,
+                          kinds=tuple(k for k in args.kinds.split(",") if k), keep_shield_effects=args.keep_shield_effects,
                           always_proc=args.always_proc, odds_range=_range(args.odds_range))
         b = mixed.build(args.dat, Path(args.exe).read_bytes(), s, args.seed)
         print("\n".join(b.log))
