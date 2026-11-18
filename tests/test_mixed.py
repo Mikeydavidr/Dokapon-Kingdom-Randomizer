@@ -40,7 +40,7 @@ def test_install_to_backs_up(tmp_path):
     (game / "assets/Data_eng/dataSeq_EN").mkdir(parents=True)
     (game / "DkkStm.exe").write_bytes(b"old")
     mixed.install_to(out, game)
-    assert (game / "DkkStm.exe.pre-mixed").read_bytes() == b"old" and (game / "DkkStm.exe").stat().st_size > 1000
+    assert (game / "DkkStm.exe.dkrando-orig").read_bytes() == b"old" and (game / "DkkStm.exe").stat().st_size > 1000
 
 
 def test_attack_hook_is_patched_and_vanilla_weapon_odds_are_in_the_data_file():

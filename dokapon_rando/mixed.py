@@ -2,7 +2,8 @@
 
 The helper is too big for .text's slack, so it lives in an appended section (pe_section.py) and the ConnectModInstaller's hex mods,
 which cannot grow the file, cannot carry it. Instead this writes a complete patched DkkStm.exe (built from the vanilla one) next to the
-patched data file; copy both over the game's, or use `install_to`. Patched spots in .text:
+patched data file; `install_to` puts both into the game folder (patcher.py keeps the originals; `restore` undoes it). The hooks are described
+as a patcher.PatchSet in `patch_set`. Patched spots in .text:
   * the shield-id read of the shield dispatcher (site A) calls the lookup;
   * the nine proc-roll compares call the odds routines, so each effect rolls against its carrier's chance byte;
   * the attack side (weapon effects, function 0x140178C50) is hooked the same way: its "weapon present, read id, range check, table" head
@@ -11,18 +12,15 @@ patched data file; copy both over the game's, or use `install_to`. Patched spots
 Not combined with the weapon-effect or shield-effect patches (the shield patch uses site A; the weapon patch shares chance bytes).
 """
 import random
-import shutil
-import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import cross_pool
+from . import cross_pool, patcher
 from . import weapon_effects
 from .attack_kind import AttackHelper
 from .cross_kind import Helper
-from .exe import BASE, Exe, foff
 from .gamefile import FILE_NAME, GameFile
-from .pe_section import append_section
+from .patcher import PatchSet
 from .shield_effects import EFFECTS, ID_OLD_A, ID_SITE_A, _SHAPE_B
 
 
@@ -36,50 +34,32 @@ ATTACK_TABLE_OLD = bytes.fromhex("410FB68404389E1700")
 NOP9, NOP12, NOP11 = bytes.fromhex("660F1F840000000000"), bytes.fromhex("660F1F840000000000 0F1F00"), bytes.fromhex("0F1F840000000000 0F1F00")
 
 
-def patch_exe(vanilla: bytes | bytearray, helper: Helper, odds: bool = True, attack: AttackHelper | None = None) -> bytearray:
-    """The vanilla exe with the section appended and the dispatchers hooked. Raises if any patched spot is not vanilla."""
-    Exe(vanilla)                                        # checks the build
-    blob = helper.blob
-    attack_base = 0
-    if attack:
-        attack_base = (len(blob) + 15) & ~15
-        blob = blob + b"\xCC" * (attack_base - len(blob)) + attack.blob
-    out, rva = append_section(vanilla, blob)
-    base = BASE + rva
-
-    def hook(va: int, old: bytes, target: int, nops: bytes) -> None:
-        o = foff(va)
-        if bytes(out[o:o + len(old)]) != old:
-            raise ValueError(f"unexpected bytes at {va:#x}")
-        call = b"\xE8" + struct.pack("<i", target - (va + 5))
-        out[o:o + len(old)] = call + nops
-        assert len(call) + len(nops) == len(old)
-
-    hook(ID_SITE_A, ID_OLD_A, base + helper.lookup_at, b"\x66\x90")                       # call lookup ; 2-byte nop
+def patch_set(helper: Helper, odds: bool = True, attack: AttackHelper | None = None) -> PatchSet:
+    """The code patch as a description (see patcher.py): the section with both helpers and the hooks into the game's code."""
+    ps = PatchSet("mixed pool")
+    at = ps.place(helper.blob)
+    ps.call(ID_SITE_A, ID_OLD_A, at + helper.lookup_at)                                   # the shield-id read -> the lookup
     if odds:
         for eff in EFFECTS.values():
             if eff.roll_va is None:
                 continue
             shape_b = eff.id in _SHAPE_B
             old = (bytes.fromhex("418BC1") if shape_b else bytes.fromhex("2BC8")) + bytes.fromhex("6683F9") + bytes([eff.vanilla_odds])
-            start = eff.roll_va - (3 if shape_b else 2)
-            hook(start, old, base + (helper.odds_b_at if shape_b else helper.odds_a_at), (b"\x66\x90" if shape_b else b"\x90"))
+            ps.call(eff.roll_va - (3 if shape_b else 2), old, at + (helper.odds_b_at if shape_b else helper.odds_a_at))
     if attack:
-        def replace(va: int, old: bytes, new: bytes) -> None:
-            o = foff(va)
-            if bytes(out[o:o + len(old)]) != old:
-                raise ValueError(f"unexpected bytes at {va:#x}")
-            assert len(new) == len(old)
-            out[o:o + len(old)] = new
-        replace(ATTACK_HEAD, ATTACK_HEAD_OLD, b"\xE8" + struct.pack("<i", base + attack_base + attack.lookup_at - (ATTACK_HEAD + 5)) + NOP11)
-        replace(ATTACK_RANGE, ATTACK_RANGE_OLD, NOP12)
-        replace(ATTACK_TABLE, ATTACK_TABLE_OLD, NOP9)
+        at = ps.place(attack.blob)
+        ps.call(ATTACK_HEAD, ATTACK_HEAD_OLD, at + attack.lookup_at, NOP11)
+        ps.replace(ATTACK_RANGE, ATTACK_RANGE_OLD, NOP12)
+        ps.replace(ATTACK_TABLE, ATTACK_TABLE_OLD, NOP9)
         for eff in weapon_effects.EFFECTS.values():
-            if eff.roll_va is None:
-                continue
-            start = eff.roll_va - 2
-            hook(start, bytes.fromhex("2BC86683F9") + bytes([eff.vanilla_odds]), base + attack_base + attack.odds_at, b"\x90")
-    return out
+            if eff.roll_va is not None:
+                ps.call(eff.roll_va - 2, bytes.fromhex("2BC86683F9") + bytes([eff.vanilla_odds]), at + attack.odds_at)
+    return ps
+
+
+def patch_exe(vanilla: bytes | bytearray, helper: Helper, odds: bool = True, attack: AttackHelper | None = None) -> bytearray:
+    """The vanilla exe with the section appended and the dispatchers hooked. Raises if any patched spot is not vanilla."""
+    return patch_set(helper, odds, attack).apply(vanilla)
 
 
 @dataclass
@@ -118,10 +98,7 @@ def write_mod(b: MixedBuild, out: str | Path) -> Path:
     return out
 
 
-def install_to(out: str | Path, game_dir: str | Path, data_subdir: str = "assets/Data_eng/dataSeq_EN") -> None:
-    """Copy the built exe and data file into the game folder, keeping a .pre-mixed copy of anything it replaces."""
-    out, game_dir = Path(out), Path(game_dir)
-    for src, dst in ((out / "DkkStm.exe", game_dir / "DkkStm.exe"), (out / "Assets" / FILE_NAME, game_dir / data_subdir / FILE_NAME)):
-        if dst.exists() and not dst.with_name(dst.name + ".pre-mixed").exists():
-            shutil.copy2(dst, dst.with_name(dst.name + ".pre-mixed"))
-        shutil.copy2(src, dst)
+def install_to(out: str | Path, game_dir: str | Path, data_subdir: str = "assets/Data_eng/dataSeq_EN") -> list[str]:
+    """Install the built exe and data file into the game folder (patcher.install keeps the originals; `patcher.restore` puts them back)."""
+    out = Path(out)
+    return patcher.install(game_dir, {"DkkStm.exe": out / "DkkStm.exe", f"{data_subdir}/{FILE_NAME}": out / "Assets" / FILE_NAME})

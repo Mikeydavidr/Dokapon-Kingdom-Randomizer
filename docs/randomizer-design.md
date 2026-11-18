@@ -355,6 +355,13 @@ Play test (seed 11, `--effects none --attack-effects 9 --kinds accessory --alway
 Also found: the live chance byte of the Zebra Bandana read 100 although the data file holds 101 (the accessory loader may clamp it), so an "always" accessory carrier may miss 1 time in 101.
 Builder bug fixed on the way: "weapons that have their own effect" was tested with truthiness, and the case numbers are 0 (Sleep) and 22 (none), so only the Sleep Bow was ever eligible as a carrier (my first boot test used it).
 
+**Shared patch installer (`dokapon_rando/patcher.py`, tests in `tests/test_patcher.py`):** the schema every code patch should follow. A `PatchSet` holds an optional appended section (`place` returns an
+offset), `replace` edits and `call` edits (a direct call into the section plus nop padding), each stating the vanilla bytes it overwrites; `apply(vanilla)` checks the build, every old-byte expectation and overlaps, then
+builds the patched exe. `install(game, {relative path: built file})` copies into the game folder, saves each replaced original as `<name>.dkrando-orig` (not over our own earlier install, not over an older saved
+original) and writes `dkrando-install.json` (hashes, which files were new); `restore(game)` (`python -m dokapon_rando restore --game DIR`) puts everything back. `mixed.patch_set` now describes the mixed pool this
+way; its output is byte-identical to the build that was played. Still to move over: the weapon- and shield-effect patches and the other `tools/testpatch` makers (they use `HexMod`, fine for edits inside the file).
+The older ActualGame install predates the manifest (its backups are `.pre-mixed` and `.vanilla`).
+
 ### 3.1 Test harness (2025-11-18)
 
 The game can be driven headlessly on the dev PC: `tools/live/drive.py` (scan-code keyboard + screenshots; the key flow for a 2-player Normal Mode game is in its header),

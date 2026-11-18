@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> None:
     ef.add_argument("--shuffle-equipment", action="store_true", help="also shuffle which weapon/shield/accessory sits in which slot first")
     add_kind_options(ef, "weapons", "13,67", "0=100,9=2")
     add_kind_options(ef, "shields", "32,38", "31=100,32=10")
+    rs = sub.add_parser("restore", help="put the original files back into a game folder that a randomizer command installed into")
+    rs.add_argument("--game", required=True, help="the game folder")
     mx = sub.add_parser("mixed", help="mixed pool: shield effects carried by weapons, shields and accessories (writes a patched exe)")
     mx.add_argument("--dat", required=True, help="an unmodified stageBase_EN.DAT")
     mx.add_argument("--exe", required=True, help="an unmodified DkkStm.exe")
@@ -72,7 +74,7 @@ def main(argv: list[str] | None = None) -> None:
     mx.add_argument("--keep-shield-effects", action="store_true", help="shields that have an effect keep it")
     mx.add_argument("--always-proc", action="store_true")
     mx.add_argument("--odds-range", default="", help="random odds per carrier, e.g. 20-60")
-    mx.add_argument("--install-to", default=None, help="also copy the exe and data file into this game folder (backs up with .pre-mixed)")
+    mx.add_argument("--install-to", default=None, help="also copy the exe and data file into this game folder (keeps the originals, see `restore`)")
     args = ap.parse_args(argv)
 
     if args.command == "mixed":
@@ -88,8 +90,14 @@ def main(argv: list[str] | None = None) -> None:
         print("\n".join(b.log))
         print("wrote", mixed.write_mod(b, args.out))
         if args.install_to:
-            mixed.install_to(args.out, args.install_to)
-            print("installed to", args.install_to)
+            print("
+".join(mixed.install_to(args.out, args.install_to)))
+            print("installed to", args.install_to, "(undo with: python -m dokapon_rando restore --game DIR)")
+        return
+    if args.command == "restore":
+        from . import patcher
+        print("
+".join(patcher.restore(args.game)))
         return
 
     game = GameFile(args.dat)
