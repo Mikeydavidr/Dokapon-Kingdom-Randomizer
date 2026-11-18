@@ -295,6 +295,15 @@ Open, in the order to do them:
 Things that need the game running are queued behind the user being at the machine with a controller. The hardware-watch tools in
 `tools/live` can be driven by a script, but the game needs a human to play a fight; a fully headless battle is not available.
 
+### 3.1 Test harness (2025-11-18)
+
+The game can be driven headlessly on the dev PC: `tools/live/drive.py` (scan-code keyboard + screenshots; the key flow for a 2-player Normal Mode game is in its header),
+`players.py` / `snap.py` / `watch_bytes.py` (state and watches), and `ui_state.py`. UI state is not in the state block `B` (its changes are camera floats); it lives in the exe's
+global data: the ints at RVA `0x8A8A7C` and `0x8A8A94` read 2 and 6 on the board command menu, 3 and 7 on the Info menu (key X), 4 and 7 on View Space / Speed Up / Map (key I), and return
+to 2 and 6 when backing out (Q). The rest of the global-data diff is UI text buffers and counters (`snap.py saveimg` / `diffimg ... --noise`). Board command keys: Q spell/back,
+O look/view, I view space, X info (Stats, Equip, Assets, Items, Towns, Standing; Save, Title). Randomness (turn order, spinner, encounters) means a script must check state after each step; the
+cheap reliable signals are the calendar, the player bytes, and the UI ints above.
+
 ## 4. Logic and validation
 
 Anything that decides whether the game can be finished goes through a validator.

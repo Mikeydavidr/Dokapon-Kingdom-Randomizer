@@ -23,6 +23,11 @@ KEYS = {   # name: (scan code, extended?)
     "up": (0x48, 1), "down": (0x50, 1), "left": (0x4B, 1), "right": (0x4D, 1),
     "z": (0x2C, 0), "x": (0x2D, 0), "c": (0x2E, 0), "e": (0x12, 0), "q": (0x10, 0), "a": (0x1E, 0), "s": (0x1F, 0), "d": (0x20, 0), "w": (0x11, 0),
 }
+for _row, _first in (("qwertyuiop", 0x10), ("asdfghjkl", 0x1E), ("zxcvbnm", 0x2C)):      # every letter key (QWERTY scan codes)
+    for _i, _c in enumerate(_row):
+        KEYS[_c] = (_first + _i, 0)
+for _i, _c in enumerate("1234567890"):
+    KEYS[_c] = (0x02 + _i, 0)
 u = ctypes.windll.user32
 
 
