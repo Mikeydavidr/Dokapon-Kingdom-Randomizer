@@ -18,13 +18,14 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 import add_section as sec                                           # noqa: E402
 from dokapon_rando import cross_kind as ck                          # noqa: E402
-from dokapon_rando.shield_effects import ID_OLD_A, ID_SITE_A       # noqa: E402
+from dokapon_rando.shield_effects import EFFECTS, ID_OLD_A, ID_SITE_A, _SHAPE_B   # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("exe")
 ap.add_argument("--out", required=True)
 ap.add_argument("--effect", type=int, default=21)
 ap.add_argument("--hex", default=None)
+ap.add_argument("--odds", action="store_true", help="also make every shield-effect proc roll read the chance byte (+0x139) of the item that supplies the effect")
 a = ap.parse_args()
 
 vanilla = Path(a.exe).read_bytes()
@@ -35,6 +36,17 @@ patched, rva = sec.build(vanilla, helper.blob)
 o = ID_SITE_A - sec.BASE - 0x1000 + 0x400
 assert bytes(patched[o:o + 7]) == ID_OLD_A, "site A is not vanilla"
 patched[o:o + 7] = b"\xE8" + struct.pack("<i", (sec.BASE + rva) - (ID_SITE_A + 5)) + b"\x66\x90"   # call helper ; 2-byte nop
+if a.odds:                                                          # proc rolls compare against the chance byte of the item that supplies the effect
+    for eff in EFFECTS.values():
+        if eff.roll_va is None:
+            continue
+        shape_b = eff.id in _SHAPE_B
+        start = eff.roll_va - (3 if shape_b else 2)
+        old = (bytes.fromhex("41 8B C1") if shape_b else bytes.fromhex("2BC8")) + bytes.fromhex("6683F9")
+        o = start - sec.BASE - 0x1000 + 0x400
+        assert bytes(patched[o:o + len(old)]) == old and patched[o + len(old)] == eff.vanilla_odds, eff.name
+        target = sec.BASE + rva + (helper.odds_b_at if shape_b else helper.odds_a_at)
+        patched[o:o + len(old) + 1] = bytes([0xE8]) + struct.pack("<i", target - (start + 5)) + (bytes([0x66, 0x90]) if shape_b else bytes([0x90]))
 Path(a.out).write_bytes(patched)
 print(f"wrote {a.out}: helper at RVA {rva:#x} ({len(helper.blob)} bytes), Knife carries shield effect {a.effect}")
 if a.hex:
