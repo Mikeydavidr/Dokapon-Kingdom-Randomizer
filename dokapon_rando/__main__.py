@@ -59,7 +59,31 @@ def main(argv: list[str] | None = None) -> None:
     ef.add_argument("--shuffle-equipment", action="store_true", help="also shuffle which weapon/shield/accessory sits in which slot first")
     add_kind_options(ef, "weapons", "13,67", "0=100,9=2")
     add_kind_options(ef, "shields", "32,38", "31=100,32=10")
+    mx = sub.add_parser("mixed", help="mixed pool: shield effects carried by weapons, shields and accessories (writes a patched exe)")
+    mx.add_argument("--dat", required=True, help="an unmodified stageBase_EN.DAT")
+    mx.add_argument("--exe", required=True, help="an unmodified DkkStm.exe")
+    mx.add_argument("--out", required=True, help="the folder to write: Assets/stageBase_EN.DAT, DkkStm.exe, spoiler.txt")
+    mx.add_argument("--seed", type=int, default=0)
+    mx.add_argument("--kinds", default="shield,weapon,accessory", help="which kinds may carry an effect")
+    mx.add_argument("--copies", type=int, default=1, help="copies of each effect")
+    mx.add_argument("--keep-shield-effects", action="store_true", help="shields that have an effect keep it")
+    mx.add_argument("--always-proc", action="store_true")
+    mx.add_argument("--odds-range", default="", help="random odds per carrier, e.g. 20-60")
+    mx.add_argument("--install-to", default=None, help="also copy the exe and data file into this game folder (backs up with .pre-mixed)")
     args = ap.parse_args(argv)
+
+    if args.command == "mixed":
+        from . import mixed
+        from .cross_pool import MixedSettings
+        s = MixedSettings(copies=args.copies, kinds=tuple(k for k in args.kinds.split(",") if k), keep_shield_effects=args.keep_shield_effects,
+                          always_proc=args.always_proc, odds_range=_range(args.odds_range))
+        b = mixed.build(args.dat, Path(args.exe).read_bytes(), s, args.seed)
+        print("\n".join(b.log))
+        print("wrote", mixed.write_mod(b, args.out))
+        if args.install_to:
+            mixed.install_to(args.out, args.install_to)
+            print("installed to", args.install_to)
+        return
 
     game = GameFile(args.dat)
     original = equipment_names(game)
