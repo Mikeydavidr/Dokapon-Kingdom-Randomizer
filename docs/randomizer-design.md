@@ -319,6 +319,9 @@ the same setting HP fell by 199, probably the Magician's own attack. Needs an A/
 **A/B, first half (2025-11-18):** Knife table entry = Dark (38); Player 2 defended one round against a Rogue (ATK 7) with DEF 999 and ended on HP 9997 (from 9999): exactly Dark's 2 x level 1, and the Rogue
 cannot do damage through DEF 999. This is the first sign that the weapon-carried shield effect fires through the helper. The control (entry 0, same fight type, expect 9999) is not done yet: a blind key sequence
 sent while the next turn started landed Player 1 in a lost Magician fight (it dropped 288G), so rerun the control with a screenshot check before every key.
+**A/B control (2025-11-18):** same fight type (Player 2 vs the Rogue, Pickpocket then Defend, DEF 999), Knife table entry 0: HP stayed **9999**. With entry 38 (Dark): **9997**. So the 2 HP loss comes from
+the Dark effect carried by the Knife: **a weapon can carry a shield-hook effect through the cross-kind helper, and the `[action+0x90]` read is correct** (one sample each; the 2 HP is exactly Dark's
+2 x level, which is why it is convincing). Still to do: accessory table entry, effects that need the defender/wielder to differ (Cursed, Dark vs Sun), the attack-hook half, and odds from the record.
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
 ### 3.1 Test harness (2025-11-18)
