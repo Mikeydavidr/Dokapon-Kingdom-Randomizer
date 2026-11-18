@@ -310,6 +310,14 @@ Open, in the order to do them:
 Things that need the game running are queued behind the user being at the machine with a controller. The hardware-watch tools in
 `tools/live` can be driven by a script, but the game needs a human to play a fight; a fully headless battle is not available.
 
+### 3.0 Cross-kind helper, first in-game run (2025-11-18, `tools/testpatch/make_cross_kind_test.py`, `tools/live/cross_table.py`)
+
+The test exe (new `.dkmod` section, helper called at the shield-id read `0x1401786E6`) boots, runs the new-game flow, and survives monster fights with the Knife's table entry set to Binder (21), Dark (38) and none (0)
+live (`cross_table.py <pid> weapon 1 EFFECT` rewrites the table byte in the running game). No crash, so the helper code and its reads of `[action+0x90]` are at least not faulting (a null or wrong pointer would have been
+skipped by the null check, so this does not prove the offset). **Effect not yet proven:** with Dark on the Knife, Player 1's HP read 9997/9999 after one defended round (2 = Dark's 2 x level), but in a later round with
+the same setting HP fell by 199, probably the Magician's own attack. Needs an A/B with the table set to 0 for the control, or a deterministic effect (Athena's halving a known magic hit, Sun healing on Defend).
+Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
+
 ### 3.1 Test harness (2025-11-18)
 
 The game can be driven headlessly on the dev PC: `tools/live/drive.py` (scan-code keyboard + screenshots; the key flow for a 2-player Normal Mode game is in its header),
