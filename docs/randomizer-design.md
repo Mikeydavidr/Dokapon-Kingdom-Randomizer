@@ -251,6 +251,9 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     accessory 2**. The user's idea that Rust targets the more *valuable* item (by ATK/DEF) is **not supported**: swapping which of the two is strong did not move the result. The pick looks like a
     weighted random choice among the slots that exist, roughly 70 / 20 / 10 percent for weapon / shield / accessory (small sample, error bars are wide). The Crystal Choker was the accessory
     throughout, so the accessory's own price or tier is untested. When a slot is empty the pick still falls through to the others (seen earlier).
+  - **Higher-tier shield (Athena's Shield, DEF 270, on both players with a Knife; 4 casts before the day ended):** weapon 4, shield 0, accessory 0. A far better shield did not draw the break, again no sign that item
+    quality matters. Running total with the earlier blocks: weapon 20, shield 4, accessory 2 (26 casts). A PvP fight ends when the day does (the end-of-week summary, with SAVE / End, follows Saturday); a script
+    that presses E blindly can land in the Save menu, so `rust_samples.py` now gives up after 4 tries.
   - Rust with nothing left to break is silent: no message, no animation, the attack just resolves. (So "failed to break anything!" is not shown for Rust; an Unbreakable item would need its own check or message.)
   - **Battle skill byte found (2026-11-12, `tools/live/snap.py` before/after the job-level skill prompt):** the equipped Battle Skill is one byte per class in
     an array starting near `player+0x7C` (Thief = `+0x8A`; a player with Warrior-type class had Muscle at `+0x7E`), holding a skill id from the stageBase skill table

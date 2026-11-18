@@ -1,6 +1,6 @@
 """Run many Rust casts in a Player 1 vs Player 2 fight and log which equipment slot breaks each time.
 
-usage: python rust_samples.py <pid> <rounds> [--log FILE] [--preset both|knife|shield|baseline]
+usage: python rust_samples.py <pid> <rounds> [--log FILE] [--preset both|knife|shield|baseline] [--weapon ID] [--shield ID] [--acc ID]
 Needs: both human players in a PvP fight (players 0 and 1), both holding Rust as offense magic (players.py poke N 0xC2 23).
 Each round: restore weapon/shield/accessory on both players (so all three slots are present), wait until an action menu is up (detected by
 the cream colour of the active side's buttons), press I (Rust) for the attacker, wait for the defender's menu, press Q (Defend: it does not
@@ -20,6 +20,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("pid", type=int)
 ap.add_argument("rounds", type=int)
 ap.add_argument("--log", default=None)
+ap.add_argument("--weapon", type=lambda v: int(v, 0), default=1, help="weapon id both players wear (default 1 Knife)")
+ap.add_argument("--shield", type=lambda v: int(v, 0), default=1, help="shield id both players wear (default 1 Wooden Shield; 36 = Athena's)")
+ap.add_argument("--acc", type=lambda v: int(v, 0), default=0x13, help="accessory id both players wear (default 0x13 Crystal Choker)")
 ap.add_argument("--preset", default="both", help="item stats: both = Knife and Wooden Shield strong, knife = strong Knife + weak shield, shield = weak Knife + strong shield, baseline = vanilla stats")
 opts = ap.parse_args()
 
@@ -27,7 +30,7 @@ sys.argv = [sys.argv[0], str(opts.pid), "dump"]               # any action but "
 exec(open(HERE + "players.py").read().split("cal = calendar()")[0])           # read(), write(), find_base(), player_addr()
 base = find_base()
 WEAPON, SHIELD, ACC = 0xBE, 0xBF, 0xC0
-FULL = {WEAPON: 1, SHIELD: 1, ACC: 0x13}
+FULL = {WEAPON: opts.weapon, SHIELD: opts.shield, ACC: opts.acc}
 NAMES = {WEAPON: "weapon", SHIELD: "shield", ACC: "accessory"}
 
 
@@ -89,14 +92,14 @@ tally = {"weapon": 0, "shield": 0, "accessory": 0, "none": 0}
 for rnd in range(1, opts.rounds + 1):
     restore()
     side = None
-    for _ in range(12):                             # card choice and the "'s TURN!" banner both wait for a key: E picks a card / dismisses (E is Charge once the menu is up, so re-check first)
+    for _ in range(4):                              # card choice and the "'s TURN!" banner both wait for a key: E picks a card / dismisses (E is Charge once the menu is up, so re-check first)
         side = wait_menu(5)
         if side:
             break
         if menu_side() is None:
             key("e")
     if side is None:
-        print("no menu for 60 s: the fight may be over, stopping")
+        print("no action menu after 4 tries: the fight or the day is probably over (the E presses can reach the Save menu from the board, so stop here)")
         break
     before = {n: gear(n) for n in (0, 1)}
     key("i")                                        # attacker: Rust
@@ -112,7 +115,8 @@ for rnd in range(1, opts.rounds + 1):
         tally[slot] += 1
     if not broken:
         tally["none"] += 1
-    print(f"[{opts.preset}] " + line, flush=True)
+    tag = f"[{opts.preset} w{opts.weapon} s{opts.shield} a{opts.acc:#x}]"
+    print(tag + " " + line, flush=True)
     if log:
         log.write(line + "\n")
         log.flush()
