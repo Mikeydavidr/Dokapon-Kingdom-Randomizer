@@ -313,6 +313,10 @@ Walking: key presses sent while the piece is animating are ignored, so send one 
 steps left (it just stops you early; answering Yes here ended the turn's walk differently than expected) and once at 0 spaces left (confirming lands you). The Crystal Choker turn replaces
 this with free-cursor destination targeting (arrow keys move a floating cursor over the map; it does not snap to spaces and is slow to aim by screenshot). The player struct has no board position
 (a before/after diff of a 5-space walk changed only counters), so a position teleport needs the position to be found elsewhere.
+Second attempt (2025-11-18): diffing the whole state block B across a Choker-targeted move that ended in a player fight (so the diff also holds the battle start) showed only counters in the player
+structs (`+0x07` flag 0 to 0x10 on both players, `+0x3E`, `+0x78` job flags, `+0x46C/+0x470/+0x474` counters) plus object-table churn near `B+0x75200`; no field that looks like a space index. The board's
+space records are 192 bytes each with the space index as a u16 at K-6 and x/y/z at K-24 (tools/dynspaces/dynspaces.c), so the position is probably a pointer or index held by the player's board unit
+object, not by the player struct. Next try: snapshot only between two plain walks (no battle), then look in the global data image (`snap.py saveimg`) and for pointers into the space records.
 Fight flow (verified: Player 2 vs a Rogue on a plain space, 2025-11-18): Battle Explanation (E) > two face-down cards (E picks) > action menu: attacker I = off. magic (Pickpocket), O = Strike, Q = Attack,
 E = skill (Charge), Z = Information, X = Prediction; defender side uses Counter / Defend / Give Up / def. magic on the matching keys > the animation plays out. With the boost a 21 HP Rogue dies to one Attack.
 
