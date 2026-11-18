@@ -5,7 +5,8 @@ makes each effect follow its item. So pass the names as they were before the shu
 """
 from dataclasses import dataclass, field
 
-from .exe import Exe, HexMod
+from .exe import Exe
+from .patcher import PatchSet
 from .gamefile import GameFile
 from .shield_effects import ShieldEffectResult, ShieldEffectSettings, apply_shield_effects, shield_spec
 from .tables import read_table
@@ -14,7 +15,7 @@ from .weapon_effects import WeaponEffectResult, WeaponEffectSettings, apply_weap
 
 @dataclass
 class EffectsResult:
-    mod: HexMod
+    mod: PatchSet
     weapons: WeaponEffectResult | None = None
     shields: ShieldEffectResult | None = None
 
@@ -34,7 +35,7 @@ def apply_effects(game: GameFile, exe_data: bytes, seed: int, weapons: WeaponEff
                   original_names: tuple[list[str], list[str]] | None = None) -> EffectsResult:
     """Run the weapon and shield effects. `weapons`/`shields` of None leave that kind alone (no patch for it)."""
     exe = Exe(exe_data)
-    result = EffectsResult(HexMod())
+    result = EffectsResult(PatchSet("effects"))
     original_weapons, original_shields = original_names or (None, None)
     if weapons is not None:
         result.weapons = apply_weapon_effects(game, exe, result.mod, weapons, seed, original_weapons)

@@ -9,7 +9,8 @@ from pathlib import Path
 
 BASE = 0x140000000
 TEXT_RVA, TEXT_RAW = 0x1000, 0x400
-TEXT_VIRTUAL_SIZE, TEXT_RAW_SIZE = 0x44B410, 0x44B600   # of the current build's .text; the slack in between is zero
+TEXT_VIRTUAL_SIZE, TEXT_RAW_SIZE = 0x44B410, 0x44B600
+TEXT_VIRTUAL_SIZE_OFFSET = 0x268                         # file offset of the .text header's VirtualSize field
 
 
 def foff(va: int) -> int:
@@ -70,7 +71,7 @@ class Exe:
             raise ValueError("no .text section")
         vsize, rva, rawsize = struct.unpack_from("<III", self.data, self.text_header + 8)[0], \
             struct.unpack_from("<I", self.data, self.text_header + 12)[0], struct.unpack_from("<I", self.data, self.text_header + 16)[0]
-        if (vsize, rva, rawsize) != (TEXT_VIRTUAL_SIZE, TEXT_RVA, TEXT_RAW_SIZE):
+        if (vsize, rva, rawsize) != (TEXT_VIRTUAL_SIZE, TEXT_RVA, TEXT_RAW_SIZE) or self.text_header + 8 != TEXT_VIRTUAL_SIZE_OFFSET:
             raise ValueError("this DkkStm.exe isn't the current (October 2025) build the patches were written for")
 
     def expect(self, va: int, old: bytes) -> int:

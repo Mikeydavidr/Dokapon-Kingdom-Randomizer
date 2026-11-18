@@ -7,17 +7,17 @@ slot the game fills it with the default 0x16 (Pickpocket), then fills the defens
 into those two bytes changes everyone's starting offense magic (CPU players too). Verified in play by poking 23 (Rust) into +0xC2: the panel showed Rust.
 Not changed: the starting Battle Skill (a per-class byte near player+0x7C; see the skill-tree item in the design doc).
 """
-from .exe import Exe, HexMod, foff
+from .exe import Exe
+from .patcher import PatchSet
 
 OFFENSE_SITES = (0x1401105C4, 0x140110B34)                  # VA of each `mov byte [reg+0xC2], 0x16`
 OFFENSE_OLD = bytes.fromhex("C6 83 C2 00 00 00 16"), bytes.fromhex("C6 81 C2 00 00 00 16")
 PICKPOCKET, RUST = 0x16, 23                                 # ids in the offense-magic slot (Rust confirmed live)
 
 
-def apply_start_abilities(exe: Exe, mod: HexMod, spell: int = RUST) -> None:
+def apply_start_abilities(exe: Exe, mod: PatchSet, spell: int = RUST) -> None:
     """Add the two one-byte edits to `mod`."""
     if not 1 <= spell < 256:
         raise ValueError("the equipped offense magic is one byte")
     for va, old in zip(OFFENSE_SITES, OFFENSE_OLD):
-        exe.expect(va, old)
-        mod.add(foff(va) + len(old) - 1, bytes([spell]))
+        mod.replace(va + len(old) - 1, old[-1:], bytes([spell]))

@@ -13,7 +13,8 @@ import struct
 from dataclasses import dataclass, field
 
 from .effects_common import ALWAYS, TierSettings, assign, chance_for, follow_base
-from .exe import Exe, HexMod, foff, rva_to_va
+from .exe import Exe, rva_to_va
+from .patcher import PatchSet
 from .gamefile import GameFile
 from .tables import TableSpec, read_table, write_table
 
@@ -115,40 +116,35 @@ def _odds_helper(shape_b: bool) -> bytes:
     return bytes.fromhex("2B C8") + _CHANCE + _COMPARE                                # sub ecx, eax
 
 
-def patch_shield_effects(exe: Exe, mod: HexMod, id_table: dict[int, int], per_item_odds: bool = True) -> None:
-    """Add the shield effect patch to `mod`. id_table: shield id -> effect id (0 = none); unlisted ids keep their own."""
-    exe.check_cave_empty(TABLE_RVA, CAVE_END)
-    mod.add(*exe.map_slack_edit())
+def patch_shield_effects(ps: PatchSet, id_table: dict[int, int], per_item_odds: bool = True) -> None:
+    """Add the shield effect patch to `ps`. id_table: shield id -> effect id (0 = none); unlisted ids keep their own."""
     table = bytearray(range(48))
     for sid, eff in id_table.items():
         table[sid] = eff
-    mod.add(foff(rva_to_va(TABLE_RVA)), bytes(table))
+    ps.slack(TABLE_RVA, bytes(table))
 
     helpers = {ID_HELPER_A: _id_helper(ID_HELPER_A), ID_HELPER_B: _id_helper(ID_HELPER_B, bytes.fromhex("3C 27")),   # cmp al, 0x27
                ID_HELPER_C: _id_helper_c(ID_HELPER_C)}
     for rva, code in helpers.items():
         assert len(code) <= 0x20, hex(rva)
-        mod.add(foff(rva_to_va(rva)), code)
+        ps.slack(rva, code)
     for site, old, rva in ((ID_SITE_A, ID_OLD_A, ID_HELPER_A), (ID_SITE_B, ID_OLD_B, ID_HELPER_B), (ID_SITE_C, ID_OLD_C, ID_HELPER_C)):
-        exe.expect(site, old)
         nop = b"\x66\x90" if len(old) == 7 else b"\x0F\x1F\x00"
-        mod.add(foff(site), b"\xE8" + struct.pack("<i", rva_to_va(rva) - (site + 5)) + nop)
+        ps.replace(site, old, b"\xE8" + struct.pack("<i", rva_to_va(rva) - (site + 5)) + nop)
 
     if not per_item_odds:
         return
     for rva, code in ((ODDS_HELPER_A, _odds_helper(False)), (ODDS_HELPER_B, _odds_helper(True))):
         assert len(code) <= 0x20, hex(rva)
-        mod.add(foff(rva_to_va(rva)), code)
+        ps.slack(rva, code)
     for eff in EFFECTS.values():
         if eff.roll_va is None:
             continue
         shape_b = eff.id in _SHAPE_B
         start = eff.roll_va - (3 if shape_b else 2)
-        old = (bytes.fromhex("41 8B C1") if shape_b else bytes.fromhex("2B C8")) + bytes.fromhex("66 83 F9")
-        o = exe.expect(start, old)
-        assert exe.data[o + len(old)] == eff.vanilla_odds, (eff.name, exe.data[o + len(old)])   # the literal this replaces
+        old = (bytes.fromhex("41 8B C1") if shape_b else bytes.fromhex("2B C8")) + bytes.fromhex("66 83 F9") + bytes([eff.vanilla_odds])   # the literal is what this replaces
         helper = ODDS_HELPER_B if shape_b else ODDS_HELPER_A
-        mod.add(foff(start), b"\xE8" + struct.pack("<i", rva_to_va(helper) - (start + 5)) + (b"\x66\x90" if shape_b else b"\x90"))
+        ps.replace(start, old, b"\xE8" + struct.pack("<i", rva_to_va(helper) - (start + 5)) + (b"\x66\x90" if shape_b else b"\x90"))
 
 
 # -- the data file: chance bytes and descriptions ----------------------------------------------------------------------
@@ -221,7 +217,7 @@ def write_descriptions(game: GameFile, slots: list[tuple[int, int]], assignment:
 
 # -- everything together -----------------------------------------------------------------------------------------------
 
-def apply_shield_effects(game: GameFile, exe: Exe, mod: HexMod, settings: ShieldEffectSettings, seed: int,
+def apply_shield_effects(game: GameFile, exe: Exe, mod: PatchSet, settings: ShieldEffectSettings, seed: int,
                          original_names: list[str] | None = None) -> ShieldEffectResult:
     """Decide who gets what, patch the data file (chances, descriptions) and add the exe patch to `mod`."""
     rng = random.Random(seed + 0x5B1E)
@@ -237,7 +233,7 @@ def apply_shield_effects(game: GameFile, exe: Exe, mod: HexMod, settings: Shield
         result.log.append("Shield effects: unchanged.")
         return result
     slots = description_slots(game.data)
-    patch_shield_effects(exe, mod, {sid: eff for sid, eff in assignment.items() if eff != vanilla[sid]})
+    patch_shield_effects(mod, {sid: eff for sid, eff in assignment.items() if eff != vanilla[sid]})
     # effects without a roll ignore the chance byte, so leave those records alone
     write_chances(game, {sid: odds[sid] for sid, eff in assignment.items() if eff == NO_EFFECT or EFFECTS[eff].roll_va is not None})
     result.described = write_descriptions(game, slots, assignment, odds, vanilla, vanilla_odds)

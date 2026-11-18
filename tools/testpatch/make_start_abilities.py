@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from dokapon_rando.exe import Exe, HexMod
+from dokapon_rando.exe import Exe
+from dokapon_rando.patcher import PatchSet
 from dokapon_rando.start_abilities import RUST, apply_start_abilities
 
 ap = argparse.ArgumentParser()
@@ -17,7 +18,7 @@ ap.add_argument("mod")
 ap.add_argument("exe", nargs="?", default=r"G:\Programming\Dokapon-Workspace\ActualGame\DkkStm.exe.vanilla")
 ap.add_argument("--spell", type=int, default=RUST)
 a = ap.parse_args()
-mod = HexMod()
+mod = PatchSet("start abilities")
 apply_start_abilities(Exe(Path(a.exe).read_bytes()), mod, a.spell)
 out = mod.write(Path(a.mod) / "Hex" / "start_abilities.hex")
 print(f"wrote {out} ({len(mod.edits)} edits)")

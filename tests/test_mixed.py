@@ -56,3 +56,14 @@ def test_attack_hook_is_patched_and_vanilla_weapon_odds_are_in_the_data_file():
         if case != we.NO_EFFECT and we.EFFECTS[case].roll_va:
             assert weapons[wid].tail[2] == we.EFFECTS[case].vanilla_odds
     assert any("Instant kill" in line for line in b.log)
+
+
+def test_command_line_mixed_and_restore(tmp_path):
+    from dokapon_rando.__main__ import main
+    game = tmp_path / "game"
+    (game / "assets/Data_eng/dataSeq_EN").mkdir(parents=True)
+    (game / "DkkStm.exe").write_bytes(b"old exe")
+    main(["mixed", "--dat", DAT, "--exe", EXE, "--out", str(tmp_path / "out"), "--seed", "3", "--attack-effects", "all", "--install-to", str(game)])
+    assert (game / "DkkStm.exe").stat().st_size > 1000
+    main(["restore", "--game", str(game)])
+    assert (game / "DkkStm.exe").read_bytes() == b"old exe"

@@ -90,14 +90,12 @@ def main(argv: list[str] | None = None) -> None:
         print("\n".join(b.log))
         print("wrote", mixed.write_mod(b, args.out))
         if args.install_to:
-            print("
-".join(mixed.install_to(args.out, args.install_to)))
+            print("\n".join(mixed.install_to(args.out, args.install_to)))
             print("installed to", args.install_to, "(undo with: python -m dokapon_rando restore --game DIR)")
         return
     if args.command == "restore":
         from . import patcher
-        print("
-".join(patcher.restore(args.game)))
+        print("\n".join(patcher.restore(args.game)))
         return
 
     game = GameFile(args.dat)

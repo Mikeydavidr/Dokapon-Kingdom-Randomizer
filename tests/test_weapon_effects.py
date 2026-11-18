@@ -9,7 +9,8 @@ import pytest
 
 from dokapon_rando import effects_common as ec
 from dokapon_rando import weapon_effects as we
-from dokapon_rando.exe import Exe, HexMod
+from dokapon_rando.exe import Exe
+from dokapon_rando.patcher import PatchSet
 from dokapon_rando.gamefile import GameFile
 from dokapon_rando.tables import read_table
 
@@ -68,7 +69,7 @@ def test_patch_matches_the_verified_script_byte_for_byte():
     cases = we.vanilla_assignment()
     cases.update({1: 5, 2: 21, 40: 0, 67: we.NO_EFFECT})   # a few weapons moved
     reference = patch_exe.patch(bytearray(vanilla), [cases[w] for w in range(1, 68)])
-    mod = HexMod()
+    mod = PatchSet()
     we.patch_weapon_effects(Exe(vanilla), mod, cases)
     assert bytes(mod.apply(vanilla)) == bytes(reference)
 
@@ -77,9 +78,9 @@ def test_patch_matches_the_verified_script_byte_for_byte():
 def test_weapon_and_shield_patches_do_not_collide():
     from dokapon_rando import shield_effects as se
     exe = Exe(Path(EXE).read_bytes())
-    mod = HexMod()
+    mod = PatchSet()
     we.patch_weapon_effects(exe, mod, we.vanilla_assignment())
-    se.patch_shield_effects(exe, mod, {1: 20})     # raises if any edit overlaps another
+    se.patch_shield_effects(mod, {1: 20})     # raises if any edit overlaps another
     assert we.CAVE_END <= se.TABLE_RVA
 
 
@@ -89,7 +90,7 @@ def test_end_to_end_random_with_always_proc():
     game = GameFile(DAT)
     before = bytes(game.data)
     slots = we.description_slots(game.data)
-    mod = HexMod()
+    mod = PatchSet()
     res = we.apply_weapon_effects(game, Exe(Path(EXE).read_bytes()), mod,
                                   we.WeaponEffectSettings(mode="random", always_proc=True, effect_rate=1.0), seed=3)
     assert len(game.data) == len(before) and mod.edits
@@ -111,7 +112,7 @@ def test_end_to_end_random_with_always_proc():
 def test_unchanged_makes_no_patch():
     game = GameFile(DAT)
     before = bytes(game.data)
-    mod = HexMod()
+    mod = PatchSet()
     res = we.apply_weapon_effects(game, Exe(Path(EXE).read_bytes()), mod, we.WeaponEffectSettings(), seed=1)
     assert not mod.edits and bytes(game.data) == before and res.log == ["Weapon effects: unchanged."]
 
@@ -123,7 +124,7 @@ def test_unchanged_after_an_equipment_shuffle_follows_the_weapon():
     game = GameFile(DAT)
     names0 = [r.name for r in read_table(game.data, we.weapon_spec(game)).records]
     shuffle_equipment(game, seed=11)
-    mod = HexMod()
+    mod = PatchSet()
     res = we.apply_weapon_effects(game, Exe(Path(EXE).read_bytes()), mod, we.WeaponEffectSettings(), seed=1, original_names=names0)
     now = [r.name for r in read_table(game.data, we.weapon_spec(game)).records]
     v = we.vanilla_assignment()

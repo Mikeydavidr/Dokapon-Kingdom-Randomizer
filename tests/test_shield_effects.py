@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from dokapon_rando import shield_effects as se
-from dokapon_rando.exe import Exe, HexMod, foff, rva_to_va
+from dokapon_rando.exe import Exe, foff, rva_to_va
+from dokapon_rando.patcher import PatchSet
 from dokapon_rando.gamefile import GameFile
 from dokapon_rando.tables import read_table
 
@@ -74,8 +75,8 @@ def test_odds_resolution():
 def test_patch_sites_and_helpers():
     capstone = pytest.importorskip("capstone")
     exe = Exe(Path(EXE).read_bytes())
-    mod = HexMod()
-    se.patch_shield_effects(exe, mod, {1: 20, 15: 31, 20: 0})
+    mod = PatchSet()
+    se.patch_shield_effects(mod, {1: 20, 15: 31, 20: 0})
     patched = bytes(mod.apply(exe.data))
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
 
@@ -120,8 +121,8 @@ def test_patch_sites_and_helpers():
 @needs_exe
 def test_patch_only_touches_the_expected_places():
     exe = Exe(Path(EXE).read_bytes())
-    mod = HexMod()
-    se.patch_shield_effects(exe, mod, {1: 20})
+    mod = PatchSet()
+    se.patch_shield_effects(mod, {1: 20})
     patched = mod.apply(exe.data)
     changed = [i for i in range(len(exe.data)) if patched[i] != exe.data[i]]
     text_slack = range(foff(rva_to_va(se.TABLE_RVA)), foff(rva_to_va(se.CAVE_END)))
@@ -141,7 +142,7 @@ def test_end_to_end_shuffle_writes_chances_and_descriptions():
     game = GameFile(DAT)
     before = bytes(game.data)
     slots = se.description_slots(game.data)
-    exe, mod = Exe(Path(EXE).read_bytes()), HexMod()
+    exe, mod = Exe(Path(EXE).read_bytes()), PatchSet()
     settings = se.ShieldEffectSettings(mode="shuffle", always_proc=True)
     res = se.apply_shield_effects(game, exe, mod, settings, seed=42)
 
@@ -171,6 +172,6 @@ def test_end_to_end_shuffle_writes_chances_and_descriptions():
 def test_unchanged_makes_no_patch():
     game = GameFile(DAT)
     before = bytes(game.data)
-    mod = HexMod()
+    mod = PatchSet()
     res = se.apply_shield_effects(game, Exe(Path(EXE).read_bytes()), mod, se.ShieldEffectSettings(), seed=1)
     assert not mod.edits and bytes(game.data) == before and res.log == ["Shield effects: unchanged."]

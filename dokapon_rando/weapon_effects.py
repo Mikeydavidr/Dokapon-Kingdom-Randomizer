@@ -12,7 +12,8 @@ import struct
 from dataclasses import dataclass, field
 
 from .effects_common import ALWAYS, TierSettings, assign, chance_for, follow_base
-from .exe import Exe, HexMod, foff, rva_to_va
+from .exe import Exe, foff, rva_to_va
+from .patcher import PatchSet
 from .gamefile import GameFile
 from .tables import TableSpec, read_table, write_table
 
@@ -98,34 +99,28 @@ def weapon_spec(game: GameFile) -> TableSpec:
 
 # -- the exe patch -----------------------------------------------------------------------------------------------------
 
-def patch_weapon_effects(exe: Exe, mod: HexMod, cases: dict[int, int]) -> None:
-    """Add the weapon effect patch to `mod`. cases: weapon id -> effect case for all 67 weapons."""
+def patch_weapon_effects(exe: Exe, ps: PatchSet, cases: dict[int, int]) -> None:
+    """Add the weapon effect patch to `ps`. cases: weapon id -> effect case for all 67 weapons."""
     assert sorted(cases) == list(range(1, WEAPON_COUNT + 1))
-    exe.check_cave_empty(TABLE_RVA, CAVE_END)
     # the base game's table must agree with the effect data above
     old = exe.data[foff(rva_to_va(OLD_TABLE_RVA)):foff(rva_to_va(OLD_TABLE_RVA)) + 55]
     expected = vanilla_assignment()
     assert [expected[w] for w in range(13, 68)] == list(old), "the effect data doesn't match this exe's weapon table"
-    mod.add(*exe.map_slack_edit())
-    mod.add(foff(rva_to_va(TABLE_RVA)), bytes(cases[w] for w in range(1, WEAPON_COUNT + 1)))
-    mod.add(foff(rva_to_va(HELPER_RVA)), HELPER)
+    ps.slack(TABLE_RVA, bytes(cases[w] for w in range(1, WEAPON_COUNT + 1)))
+    ps.slack(HELPER_RVA, HELPER)
 
     # switch head: index by id - 1, up to id 67, through the new table
-    exe.expect(ADD_VA, bytes.fromhex("83 C0 F3"))
-    mod.add(foff(ADD_VA), bytes.fromhex("83 C0 FF"))
-    exe.expect(CMP_VA, bytes.fromhex("83 F8 36"))
-    mod.add(foff(CMP_VA), bytes.fromhex("83 F8 42"))
-    exe.expect(MOVZX_VA, bytes.fromhex("41 0F B6 84 04") + struct.pack("<I", OLD_TABLE_RVA))
-    mod.add(foff(MOVZX_VA) + 5, struct.pack("<I", TABLE_RVA))
+    ps.replace(ADD_VA, bytes.fromhex("83 C0 F3"), bytes.fromhex("83 C0 FF"))
+    ps.replace(CMP_VA, bytes.fromhex("83 F8 36"), bytes.fromhex("83 F8 42"))
+    ps.replace(MOVZX_VA + 5, struct.pack("<I", OLD_TABLE_RVA), struct.pack("<I", TABLE_RVA))     # the table's address inside "movzx eax,[r12+rax+table]"
 
     # first rolls read the chance byte: "sub ecx, eax; cmp cx, imm8" -> call helper; nop
     for e in EFFECTS.values():
         if e.roll_va is None:
             continue
         start = e.roll_va - 2
-        o = exe.expect(start, bytes.fromhex("2B C8 66 83 F9"))
-        assert exe.data[o + 5] == e.vanilla_odds, (e.case, exe.data[o + 5])
-        mod.add(foff(start), b"\xE8" + struct.pack("<i", rva_to_va(HELPER_RVA) - (start + 5)) + b"\x90")
+        ps.replace(start, bytes.fromhex("2B C8 66 83 F9") + bytes([e.vanilla_odds]),
+                   b"\xE8" + struct.pack("<i", rva_to_va(HELPER_RVA) - (start + 5)) + b"\x90")
 
 
 # -- the data file: chance bytes and descriptions ----------------------------------------------------------------------
@@ -201,7 +196,7 @@ def spell_names(game: GameFile) -> list[str]:
 
 # -- everything together -----------------------------------------------------------------------------------------------
 
-def apply_weapon_effects(game: GameFile, exe: Exe, mod: HexMod, settings: WeaponEffectSettings, seed: int,
+def apply_weapon_effects(game: GameFile, exe: Exe, mod: PatchSet, settings: WeaponEffectSettings, seed: int,
                          original_names: list[str] | None = None) -> WeaponEffectResult:
     """Decide who gets what, patch the data file (chances, descriptions) and add the exe patch to `mod`.
     original_names: the weapon names before any equipment shuffle, so the unchanged tier can follow each weapon."""

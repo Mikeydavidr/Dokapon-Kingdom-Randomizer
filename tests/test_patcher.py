@@ -81,3 +81,27 @@ def test_a_file_changed_by_someone_else_is_not_clobbered_in_the_backup(tmp_path)
     (game / "a.exe").write_bytes(b"patched by the game store")             # e.g. the game was updated
     log = patcher.install(game, {"a.exe": built / "m"})
     assert (game / "a.exe.dkrando-orig").read_bytes() == b"original" and any("older saved original" in line for line in log)
+
+
+def test_hex_mod_refuses_a_section_and_slack_is_checked_and_mapped_once():
+    ps = PatchSet("s")
+    ps.place(b"\xC3")
+    with pytest.raises(ValueError):
+        ps.hex_mod()
+    ps = PatchSet("slack")
+    ps.slack(0x44C420, b"\x01\x02")
+    ps.slack(0x44C430, b"\x03")
+    assert len(ps.edits) == 3                              # the header edit once, plus the two pieces of code
+    assert len(ps.hex_mod().edits) == 3
+
+
+@needs_exe
+def test_slack_must_be_empty_and_the_hex_mod_equals_the_applied_patch():
+    vanilla = Path(EXE).read_bytes()
+    ps = PatchSet("slack")
+    ps.slack(0x44C420, b"\xC3\xC3")
+    assert bytes(ps.hex_mod().apply(vanilla)) == bytes(ps.apply(vanilla))
+    bad = PatchSet("bad")
+    bad.slack(0x1000, b"\xC3")                             # real code, not slack
+    with pytest.raises(ValueError):
+        bad.apply(vanilla)

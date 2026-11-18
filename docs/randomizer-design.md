@@ -359,7 +359,7 @@ Builder bug fixed on the way: "weapons that have their own effect" was tested wi
 offset), `replace` edits and `call` edits (a direct call into the section plus nop padding), each stating the vanilla bytes it overwrites; `apply(vanilla)` checks the build, every old-byte expectation and overlaps, then
 builds the patched exe. `install(game, {relative path: built file})` copies into the game folder, saves each replaced original as `<name>.dkrando-orig` (not over our own earlier install, not over an older saved
 original) and writes `dkrando-install.json` (hashes, which files were new); `restore(game)` (`python -m dokapon_rando restore --game DIR`) puts everything back. `mixed.patch_set` now describes the mixed pool this
-way; its output is byte-identical to the build that was played. Still to move over: the weapon- and shield-effect patches and the other `tools/testpatch` makers (they use `HexMod`, fine for edits inside the file).
+way; its output is byte-identical to the build that was played. The weapon-effect, shield-effect and start-abilities patches now use it too (`slack(rva, code)` puts code in the zero padding at the end of .text and maps it once; `hex_mod()` / `write()` export a patch that has no appended section as the ConnectModInstaller hex; the hex files and data files they produce are byte-identical to before). The `tools/testpatch` makers that predate this still build their own bytes.
 The older ActualGame install predates the manifest (its backups are `.pre-mixed` and `.vanilla`).
 
 ### 3.1 Test harness (2025-11-18)

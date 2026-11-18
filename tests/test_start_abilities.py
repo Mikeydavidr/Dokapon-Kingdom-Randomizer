@@ -2,7 +2,8 @@ import unittest
 from pathlib import Path
 
 from dokapon_rando import start_abilities as sa
-from dokapon_rando.exe import Exe, HexMod, foff
+from dokapon_rando.exe import Exe, foff
+from dokapon_rando.patcher import PatchSet
 
 EXE = Path(r"G:\Programming\Dokapon-Workspace\ActualGame\DkkStm.exe.vanilla")
 
@@ -10,12 +11,12 @@ EXE = Path(r"G:\Programming\Dokapon-Workspace\ActualGame\DkkStm.exe.vanilla")
 class StartAbilitiesTest(unittest.TestCase):
     def test_id_checked(self):
         with self.assertRaises(ValueError):
-            sa.apply_start_abilities(None, HexMod(), 0)         # rejected before the exe is touched
+            sa.apply_start_abilities(None, PatchSet(), 0)         # rejected before the exe is touched
 
     @unittest.skipUnless(EXE.exists(), "needs the vanilla game exe")
     def test_applies_to_exe(self):
         exe = Exe(EXE.read_bytes())
-        mod = HexMod()
+        mod = PatchSet()
         sa.apply_start_abilities(exe, mod, sa.RUST)
         patched = mod.apply(exe.data)
         for va, old in zip(sa.OFFENSE_SITES, sa.OFFENSE_OLD):
@@ -31,7 +32,7 @@ class StartAbilitiesTest(unittest.TestCase):
         except ImportError:
             self.skipTest("no capstone")
         exe = Exe(EXE.read_bytes())
-        mod = HexMod()
+        mod = PatchSet()
         sa.apply_start_abilities(exe, mod, 30)
         patched = mod.apply(exe.data)
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)

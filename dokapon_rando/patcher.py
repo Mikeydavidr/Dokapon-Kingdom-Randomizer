@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .exe import BASE, Exe, foff
+from .exe import BASE, TEXT_RAW_SIZE, TEXT_VIRTUAL_SIZE, TEXT_VIRTUAL_SIZE_OFFSET, Exe, HexMod, foff, rva_to_va
 from .pe_section import append_section
 
 MANIFEST = "dkrando-install.json"
@@ -35,9 +35,14 @@ def nop(n: int) -> bytes:
 
 @dataclass
 class Edit:
-    va: int
-    old: bytes
+    offset: int                              # file offset of the first byte
+    old: bytes                               # what the vanilla exe must hold there
     new: bytes | Callable[[int], bytes]      # bytes, or a function of the section's virtual address
+    va: int | None = None                    # the virtual address when the edit was given as one (messages, call displacements)
+
+    @property
+    def where(self) -> str:
+        return f"{self.va:#x}" if self.va is not None else f"file offset {self.offset:#x}"
 
 
 @dataclass
@@ -45,6 +50,7 @@ class PatchSet:
     name: str = "patch"
     section: bytearray = field(default_factory=bytearray)
     edits: list[Edit] = field(default_factory=list)
+    _slack_mapped: bool = False
 
     def place(self, blob: bytes, align: int = 16) -> int:
         """Append `blob` to the new section; returns its offset in the section."""
@@ -53,35 +59,70 @@ class PatchSet:
         return at
 
     def replace(self, va: int, old: bytes, new: bytes) -> None:
+        """Overwrite `old` at a .text virtual address with `new` (same length)."""
         if len(new) != len(old):
             raise ValueError(f"edit at {va:#x}: {len(new)} new bytes for {len(old)} old ones")
-        self.edits.append(Edit(va, bytes(old), bytes(new)))
+        self.edits.append(Edit(foff(va), bytes(old), bytes(new), va))
+
+    def replace_file(self, offset: int, old: bytes, new: bytes) -> None:
+        """The same at a raw file offset (headers)."""
+        if len(new) != len(old):
+            raise ValueError(f"edit at file offset {offset:#x}: {len(new)} new bytes for {len(old)} old ones")
+        self.edits.append(Edit(offset, bytes(old), bytes(new)))
 
     def call(self, va: int, old: bytes, target: int, pad: bytes | None = None) -> None:
         """Overwrite `old` (at least 5 bytes) with `call section+target` and padding (default: nops)."""
         pad = nop(len(old) - 5) if pad is None else pad
         if len(old) < 5 or len(pad) != len(old) - 5:
             raise ValueError(f"call at {va:#x}: {len(old)} bytes to overwrite, {len(pad)} of padding")
-        self.edits.append(Edit(va, bytes(old), lambda base: b"\xE8" + struct.pack("<i", base + target - (va + 5)) + pad))
+        self.edits.append(Edit(foff(va), bytes(old), lambda base: b"\xE8" + struct.pack("<i", base + target - (va + 5)) + pad, va))
+
+    def slack(self, rva: int, code: bytes) -> None:
+        """Put `code` in the unused end of .text (the zero padding after its virtual size; the first call also maps it).
+        The spot must still be zero in the vanilla exe."""
+        self.map_slack()
+        self.replace(rva_to_va(rva), bytes(len(code)), code)
+
+    def map_slack(self) -> None:
+        """Make the padding after .text's VirtualSize part of the mapped section so code placed there runs. Safe to call twice."""
+        if not self._slack_mapped:
+            self._slack_mapped = True
+            self.replace_file(TEXT_VIRTUAL_SIZE_OFFSET, struct.pack("<I", TEXT_VIRTUAL_SIZE), struct.pack("<I", TEXT_RAW_SIZE))
 
     def apply(self, vanilla: bytes | bytearray) -> bytearray:
         Exe(vanilla)                                             # the right build
-        taken: list[tuple[int, int]] = []
+        taken: list[Edit] = []
         for e in self.edits:
-            for a, b in taken:
-                if e.va < b and a < e.va + len(e.old):
-                    raise ValueError(f"{self.name}: edits at {e.va:#x} and {a:#x} overlap")
-            taken.append((e.va, e.va + len(e.old)))
-            o = foff(e.va)
-            if bytes(vanilla[o:o + len(e.old)]) != e.old:
-                raise ValueError(f"{self.name}: unexpected bytes at {e.va:#x} (not the vanilla exe?)")
-        out, rva = append_section(vanilla, bytes(self.section)) if self.section else (bytearray(vanilla), 0)
+            for t in taken:
+                if e.offset < t.offset + len(t.old) and t.offset < e.offset + len(e.old):
+                    raise ValueError(f"{self.name}: edits at {e.where} and {t.where} overlap")
+            taken.append(e)
+            if bytes(vanilla[e.offset:e.offset + len(e.old)]) != e.old:
+                raise ValueError(f"{self.name}: unexpected bytes at {e.where} (not the vanilla exe, or already patched?)")
+        if not self.section:
+            return self._write(bytearray(vanilla), 0)
+        out, rva = append_section(vanilla, bytes(self.section))
+        return self._write(out, BASE + rva)
+
+    def _write(self, out: bytearray, section_va: int) -> bytearray:
         for e in self.edits:
-            new = e.new(BASE + rva) if callable(e.new) else e.new
+            new = e.new(section_va) if callable(e.new) else e.new
             assert len(new) == len(e.old)
-            o = foff(e.va)
-            out[o:o + len(new)] = new
+            out[e.offset:e.offset + len(new)] = new
         return out
+
+    def hex_mod(self) -> HexMod:
+        """The edits as a ConnectModInstaller hex mod. Only for patches that stay inside the file (no appended section)."""
+        if self.section:
+            raise ValueError(f"{self.name} adds a section, which a hex mod cannot carry")
+        mod = HexMod()
+        for e in self.edits:
+            mod.add(e.offset, e.new)
+        return mod
+
+    def write(self, path: str | Path) -> Path:
+        """Write the hex mod (see hex_mod)."""
+        return self.hex_mod().write(path)
 
 
 # -- installing --------------------------------------------------------------------------------------------------------
