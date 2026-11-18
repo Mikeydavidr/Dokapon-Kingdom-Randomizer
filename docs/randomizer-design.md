@@ -254,6 +254,9 @@ Static scan of every instruction that reads an item id (`.text` of the current e
   - **Higher-tier shield (Athena's Shield, DEF 270, on both players with a Knife; 4 casts before the day ended):** weapon 4, shield 0, accessory 0. A far better shield did not draw the break, again no sign that item
     quality matters. Running total with the earlier blocks: weapon 20, shield 4, accessory 2 (26 casts). A PvP fight ends when the day does (the end-of-week summary, with SAVE / End, follows Saturday); a script
     that presses E blindly can land in the Save menu, so `rust_samples.py` now gives up after 4 tries.
+  - **Higher-tier weapon (Punisher, ATK 300, on both players with a Wooden Shield and the Choker; two partial blocks, 6 casts):** weapon 4, accessory 2, shield 0. Running total over all blocks
+    (32 casts): **weapon 24, shield 4, accessory 4**. The accessory share (4 of 32) rose with the Punisher (2 of 6, against 2 of 26 before), which is within what chance gives at these sample sizes; no
+    evidence yet that weapon tier matters. The fight ended after these 6 casts (a PvP fight with 300 ATK weapons ends quickly), so more samples need a new fight.
   - Rust with nothing left to break is silent: no message, no animation, the attack just resolves. (So "failed to break anything!" is not shown for Rust; an Unbreakable item would need its own check or message.)
   - **Battle skill byte found (2026-11-12, `tools/live/snap.py` before/after the job-level skill prompt):** the equipped Battle Skill is one byte per class in
     an array starting near `player+0x7C` (Thief = `+0x8A`; a player with Warrior-type class had Muscle at `+0x7E`), holding a skill id from the stageBase skill table

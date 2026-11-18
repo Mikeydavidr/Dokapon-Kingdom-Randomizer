@@ -74,6 +74,13 @@ def menu_side() -> str | None:
     return "left" if left and not right else "right" if right and not left else None
 
 
+def vs_visible() -> bool:
+    """The orange/red VS star at the top of the fight screen (not covered by menus or the banner)."""
+    img = ImageGrab.grab(bbox=(0, 0, 1920, 1080))
+    hits = sum(1 for pt in ((927, 95), (927, 215), (880, 150), (900, 110)) if img.getpixel(pt)[0] > 200 and img.getpixel(pt)[2] < 40)
+    return hits >= 2
+
+
 def wait_menu(timeout: float, other_than: str | None = None) -> str | None:
     end = time.time() + timeout
     while time.time() < end:
@@ -92,14 +99,20 @@ tally = {"weapon": 0, "shield": 0, "accessory": 0, "none": 0}
 for rnd in range(1, opts.rounds + 1):
     restore()
     side = None
-    for _ in range(4):                              # card choice and the "'s TURN!" banner both wait for a key: E picks a card / dismisses (E is Charge once the menu is up, so re-check first)
-        side = wait_menu(5)
+    deadline, quiet_since = time.time() + 180, None
+    while time.time() < deadline:                   # wait for the action menu; press E (card choice, "'s TURN!" banner) only while the fight's VS star is on screen and no menu is up
+        side = wait_menu(3)
         if side:
             break
-        if menu_side() is None:
+        if not vs_visible():
+            quiet_since = None                      # an attack animation or a text screen: just wait (E here could reach the Save menu)
+            continue
+        quiet_since = quiet_since or time.time()
+        if time.time() - quiet_since > 2 and menu_side() is None:
             key("e")
+            quiet_since = None
     if side is None:
-        print("no action menu after 4 tries: the fight or the day is probably over (the E presses can reach the Save menu from the board, so stop here)")
+        print("no action menu within 3 minutes: the fight is probably over or a text screen is up, stopping (blind E presses can reach the Save menu)")
         break
     before = {n: gear(n) for n in (0, 1)}
     key("i")                                        # attacker: Rust
