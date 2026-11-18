@@ -1,11 +1,16 @@
 """The table builder for the mixed pool: decides which weapon, shield or accessory carries which shield-dispatcher effect, with what odds.
 
-Output feeds cross_kind.build_helper (the three id -> effect tables) and the data-file writers (the chance byte of each carrier).
+Output feeds cross_kind.build_helper (the defend tables: shield effects), attack_kind.build_attack_helper (the attack tables: weapon
+effects, 22 cases) and the data-file writers (the chance byte of each carrier).
 Rules:
   * each effect in `effects` (default: the nine shield effects) is dealt to carriers drawn from one pool holding shields, weapons and
     accessories, so a Mirror can end up on a pair of gloves. `copies` sets how many copies of each effect exist (default 1).
   * `keep_shield_effects`: shields that have an effect keep it (the vanilla shield table), and the dealt effects go only to the others.
     Without it every shield loses its own effect (its table entry is 0) and rejoins the pool like any other item.
+  * `attack_effects` (weapon-effect cases, default none) are dealt from the same pool, so a Wooden Shield can put enemies to sleep.
+    `keep_weapon_effects` (default on): weapons that have an effect keep it, with its vanilla odds written into their record (the attack
+    hook reads every carrier's chance byte, and the vanilla records hold 0 for most of them); off: those weapons rejoin the pool.
+  * an item carries at most one effect in all, defend or attack, because the chance byte is shared.
   * `excluded` items (kind, id) are never carriers. Weapons that already have a weapon effect belong here: the weapon effect and the
     carried shield effect would share the one chance byte.
   * the lookup's priority is shield, then weapon, then accessory and the first non-zero effect wins, so an item can only show its effect
@@ -15,7 +20,9 @@ Rules:
 import random
 from dataclasses import dataclass, field
 
+from . import attack_kind as ak
 from . import cross_kind as ck
+from . import weapon_effects as we
 from .effects_common import ALWAYS
 from .shield_effects import EFFECTS, SHIELD_COUNT
 
@@ -29,6 +36,8 @@ KINDS = ("shield", "weapon", "accessory")
 @dataclass
 class MixedSettings:
     effects: tuple[int, ...] = tuple(EFFECTS)
+    attack_effects: tuple[int, ...] = ()              # weapon-effect cases (0..21) to deal as carried effects
+    keep_weapon_effects: bool = True
     copies: int = 1
     kinds: tuple[str, ...] = KINDS                    # which kinds may carry
     keep_shield_effects: bool = False
@@ -44,10 +53,17 @@ class MixedResult:
     weapon: bytes
     accessory: bytes
     odds: dict[tuple[str, int], int] = field(default_factory=dict)       # (kind, item id) -> chance byte, only carriers
-    placed: list[tuple[str, int, int]] = field(default_factory=list)     # (kind, item id, effect id)
+    placed: list[tuple[str, int, int]] = field(default_factory=list)     # (kind, item id, shield effect id)
+    attack_weapon: bytes = b""                        # attack tables: item id -> weapon effect case + 1 (0 = none)
+    attack_shield: bytes = b""
+    attack_accessory: bytes = b""
+    attack_placed: list[tuple[str, int, int]] = field(default_factory=list)   # (kind, item id, weapon effect case) dealt by the builder
 
     def helper(self) -> ck.Helper:
         return ck.build_helper(self.shield, self.weapon, self.accessory)
+
+    def attack_helper(self) -> ak.AttackHelper:
+        return ak.build_attack_helper(self.attack_weapon, self.attack_shield, self.attack_accessory)
 
     def chances(self, kind: str) -> dict[int, int]:
         return {i: c for (k, i), c in self.odds.items() if k == kind}
@@ -57,9 +73,9 @@ def _pool(s: MixedSettings, taken: set[int]) -> list[tuple[str, int]]:
     ids = {"shield": range(1, SHIELD_COUNT + 1), "weapon": WEAPON_IDS, "accessory": ACCESSORY_IDS}
     out = set(s.excluded)
     if s.protect_own_odds:
-        from . import weapon_effects
         out |= {("accessory", i) for i in ACCESSORIES_WITH_OWN_ODDS}
-        out |= {("weapon", w) for w, e in weapon_effects.vanilla_assignment().items() if e}
+    if s.keep_weapon_effects:
+        out |= {("weapon", w) for w, c in we.vanilla_assignment().items() if c != we.NO_EFFECT}
     pool = [(k, i) for k in KINDS if k in s.kinds for i in ids[k] if (k, i) not in out]
     return [(k, i) for k, i in pool if not (k == "shield" and i in taken)]
 
@@ -75,10 +91,20 @@ def odds_for_effect(effect: int, s: MixedSettings, rng: random.Random) -> int:
     return eff.vanilla_odds
 
 
+def odds_for_attack(case: int, s: MixedSettings, rng: random.Random) -> int:
+    eff = we.EFFECTS[case]
+    if not eff.roll_va or s.always_proc:
+        return ALWAYS
+    return rng.randint(*s.odds_range) if s.odds_range else eff.vanilla_odds
+
+
 def build_mixed(s: MixedSettings, rng: random.Random) -> MixedResult:
     for e in s.effects:
         if e not in EFFECTS:
             raise ValueError(f"unknown shield effect {e}")
+    for c in s.attack_effects:
+        if c not in we.EFFECTS:
+            raise ValueError(f"unknown weapon effect case {c}")
     shield = bytearray(ck.SHIELD_TABLE_SIZE)
     result = MixedResult(bytes(shield), bytes(ck.WEAPON_TABLE_SIZE), bytes(ck.ACCESSORY_TABLE_SIZE))
     taken: set[int] = set()
@@ -86,20 +112,33 @@ def build_mixed(s: MixedSettings, rng: random.Random) -> MixedResult:
         shield[:] = ck.vanilla_shield_table()
         taken = {i for i in range(len(shield)) if shield[i]}
     pool = _pool(s, taken)
-    wanted = [e for e in s.effects for _ in range(s.copies)]
+    wanted = [("defend", e) for e in s.effects for _ in range(s.copies)] + [("attack", c) for c in s.attack_effects for _ in range(s.copies)]
     if len(wanted) > len(pool):
         raise ValueError(f"{len(wanted)} effects for {len(pool)} possible carriers")
     tables = {"shield": shield, "weapon": bytearray(ck.WEAPON_TABLE_SIZE), "accessory": bytearray(ck.ACCESSORY_TABLE_SIZE)}
-    for effect, (kind, item) in zip(wanted, rng.sample(pool, len(wanted))):
-        tables[kind][item] = effect
-        result.odds[(kind, item)] = odds_for_effect(effect, s, rng)
-        result.placed.append((kind, item, effect))
+    attack = {"weapon": bytearray(ak.vanilla_weapon_table() if s.keep_weapon_effects else bytes(ck.WEAPON_TABLE_SIZE)),
+              "shield": bytearray(ck.SHIELD_TABLE_SIZE), "accessory": bytearray(ck.ACCESSORY_TABLE_SIZE)}
+    if s.keep_weapon_effects:       # the weapons' own effects roll against their record byte, so it must hold the vanilla odds
+        for w, c in we.vanilla_assignment().items():
+            if c != we.NO_EFFECT:
+                result.odds[("weapon", w)] = we.EFFECTS[c].vanilla_odds if we.EFFECTS[c].roll_va else ALWAYS
+    for (how, effect), (kind, item) in zip(wanted, rng.sample(pool, len(wanted))):
+        if how == "defend":
+            tables[kind][item] = effect
+            result.odds[(kind, item)] = odds_for_effect(effect, s, rng)
+            result.placed.append((kind, item, effect))
+        else:
+            attack[kind][item] = effect + 1
+            result.odds[(kind, item)] = odds_for_attack(effect, s, rng)
+            result.attack_placed.append((kind, item, effect))
     result.shield, result.weapon, result.accessory = bytes(tables["shield"]), bytes(tables["weapon"]), bytes(tables["accessory"])
+    result.attack_weapon, result.attack_shield, result.attack_accessory = bytes(attack["weapon"]), bytes(attack["shield"]), bytes(attack["accessory"])
     return result
 
 
 def describe(result: MixedResult) -> list[str]:
-    return [f"{kind} {item}: {EFFECTS[e].name} ({result.odds[(kind, item)]}%)" for kind, item, e in sorted(result.placed)]
+    return ([f"{kind} {item}: {EFFECTS[e].name} ({result.odds[(kind, item)]}%)" for kind, item, e in sorted(result.placed)]
+            + [f"{kind} {item}: {we.EFFECTS[c].short} ({result.odds[(kind, item)]}%)" for kind, item, c in sorted(result.attack_placed)])
 
 
 def accessory_spec(game):

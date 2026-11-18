@@ -49,7 +49,7 @@ def test_odds_vanilla_always_and_range():
     for k, i, e in r.placed:
         assert r.odds[(k, i)] == (EFFECTS[e].vanilla_odds if EFFECTS[e].roll_va else ALWAYS)
     r = cp.build_mixed(cp.MixedSettings(always_proc=True), random.Random(5))
-    assert set(r.odds.values()) == {ALWAYS}
+    assert {r.odds[(k, i)] for k, i, _ in r.placed} == {ALWAYS}
     r = cp.build_mixed(cp.MixedSettings(odds_range=(30, 40)), random.Random(5))
     for k, i, e in r.placed:
         assert r.odds[(k, i)] == ALWAYS if not EFFECTS[e].roll_va else 30 <= r.odds[(k, i)] <= 40
@@ -72,7 +72,7 @@ def test_same_seed_same_result():
 
 def test_protected_items_are_never_carriers():
     from dokapon_rando import weapon_effects
-    own = {w for w, e in weapon_effects.vanilla_assignment().items() if e}
+    own = {w for w, e in weapon_effects.vanilla_assignment().items() if e != weapon_effects.NO_EFFECT}
     for seed in range(30):
         r = cp.build_mixed(cp.MixedSettings(), random.Random(seed))
         for k, i, _ in r.placed:
@@ -98,3 +98,23 @@ def test_carrier_chances_written_to_the_data_file():
         for rec in read_table(g.data, spec).records:
             if (kind, rec.id) in r.odds:
                 assert rec.tail[slots[kind]] == r.odds[(kind, rec.id)]
+
+
+def test_attack_effects_dealt_from_the_same_pool():
+    from dokapon_rando import weapon_effects as we
+    for seed in range(20):
+        r = cp.build_mixed(cp.MixedSettings(attack_effects=tuple(range(22))), random.Random(seed))
+        assert sorted(c for _, _, c in r.attack_placed) == list(range(22))
+        carriers = [(k, i) for k, i, _ in r.placed] + [(k, i) for k, i, _ in r.attack_placed]
+        assert len(carriers) == len(set(carriers)) == 9 + 22                      # one effect per item
+        assert not any(k == "weapon" and r.attack_weapon[i] == 0 for k, i, _ in r.attack_placed)   # sanity
+        vanilla = {w for w, c in we.vanilla_assignment().items() if c != we.NO_EFFECT}
+        assert all(not (k == "weapon" and i in vanilla) for k, i, _ in r.attack_placed + r.placed)
+        for w in vanilla:                                  # kept weapons hold their vanilla odds
+            assert ("weapon", w) in r.odds
+        assert r.attack_helper().blob
+
+
+def test_dropping_weapon_effects_clears_the_attack_table():
+    r = cp.build_mixed(cp.MixedSettings(keep_weapon_effects=False), random.Random(1))
+    assert not any(r.attack_weapon) and not any(r.odds.get(("weapon", w)) for w in (13, 18))

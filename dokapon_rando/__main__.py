@@ -66,6 +66,9 @@ def main(argv: list[str] | None = None) -> None:
     mx.add_argument("--seed", type=int, default=0)
     mx.add_argument("--kinds", default="shield,weapon,accessory", help="which kinds may carry an effect")
     mx.add_argument("--copies", type=int, default=1, help="copies of each effect")
+    mx.add_argument("--effects", default="all", help="shield-effect ids to deal (15,20,21,30,31,32,36,38,39), 'all' or 'none'")
+    mx.add_argument("--attack-effects", default="", help="weapon-effect cases (0-21) to deal to carriers, or 'all'")
+    mx.add_argument("--no-keep-weapon-effects", action="store_true", help="weapons lose their own effect and rejoin the pool")
     mx.add_argument("--keep-shield-effects", action="store_true", help="shields that have an effect keep it")
     mx.add_argument("--always-proc", action="store_true")
     mx.add_argument("--odds-range", default="", help="random odds per carrier, e.g. 20-60")
@@ -75,7 +78,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "mixed":
         from . import mixed
         from .cross_pool import MixedSettings
-        s = MixedSettings(copies=args.copies, kinds=tuple(k for k in args.kinds.split(",") if k), keep_shield_effects=args.keep_shield_effects,
+        s = MixedSettings(effects=(tuple(EFFECTS) if args.effects == "all" else tuple(int(x) for x in args.effects.split(",") if x and x != "none")), copies=args.copies, kinds=tuple(k for k in args.kinds.split(",") if k), keep_shield_effects=args.keep_shield_effects,
                           always_proc=args.always_proc, odds_range=_range(args.odds_range))
         b = mixed.build(args.dat, Path(args.exe).read_bytes(), s, args.seed)
         print("\n".join(b.log))

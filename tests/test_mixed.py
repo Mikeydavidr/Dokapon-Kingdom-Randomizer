@@ -41,3 +41,18 @@ def test_install_to_backs_up(tmp_path):
     (game / "DkkStm.exe").write_bytes(b"old")
     mixed.install_to(out, game)
     assert (game / "DkkStm.exe.pre-mixed").read_bytes() == b"old" and (game / "DkkStm.exe").stat().st_size > 1000
+
+
+def test_attack_hook_is_patched_and_vanilla_weapon_odds_are_in_the_data_file():
+    from dokapon_rando import weapon_effects as we
+    from dokapon_rando.shuffle import equipment_specs
+    from dokapon_rando.tables import read_table
+    vanilla = Path(EXE).read_bytes()
+    b = mixed.build(DAT, vanilla, cross_pool.MixedSettings(attack_effects=(9,), kinds=("accessory",)), 4)
+    assert b.exe[foff(mixed.ATTACK_HEAD)] == 0xE8
+    assert bytes(b.exe[foff(mixed.ATTACK_TABLE):foff(mixed.ATTACK_TABLE) + 9]) == mixed.NOP9
+    weapons = {r.id: r for r in read_table(b.game.data, equipment_specs(b.game)[0]).records}
+    for wid, case in we.vanilla_assignment().items():
+        if case != we.NO_EFFECT and we.EFFECTS[case].roll_va:
+            assert weapons[wid].tail[2] == we.EFFECTS[case].vanilla_odds
+    assert any("Instant kill" in line for line in b.log)
