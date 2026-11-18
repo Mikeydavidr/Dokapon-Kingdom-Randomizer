@@ -322,6 +322,8 @@ sent while the next turn started landed Player 1 in a lost Magician fight (it dr
 **A/B control (2025-11-18):** same fight type (Player 2 vs the Rogue, Pickpocket then Defend, DEF 999), Knife table entry 0: HP stayed **9999**. With entry 38 (Dark): **9997**. So the 2 HP loss comes from
 the Dark effect carried by the Knife: **a weapon can carry a shield-hook effect through the cross-kind helper, and the `[action+0x90]` read is correct** (one sample each; the 2 HP is exactly Dark's
 2 x level, which is why it is convincing). Still to do: accessory table entry, effects that need the defender/wielder to differ (Cursed, Dark vs Sun), the attack-hook half, and odds from the record.
+**Accessory (2025-11-18):** Power Gloves (accessory id 1) on Player 2 with the helper's accessory table entry 1 = Dark (38), Knife entry 0, same Rogue fight (Pickpocket then Defend): HP 9999 to **9997**. So
+`[action+0xA0]` (the defender's accessory) is right too: **the defend hook now works from a shield, a weapon and an accessory** through the helper (accessory entry reset to 0 afterwards).
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
 ### 3.1 Test harness (2025-11-18)
