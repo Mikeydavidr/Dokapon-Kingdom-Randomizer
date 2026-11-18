@@ -309,6 +309,12 @@ E stops it ("N Spaces Left"), then arrow keys steer at forks, I = Auto path (ora
 To start a fight between the two players both must stand on a plain (yellow) space; the first to land there meets a random monster, so boost first (`players.py <pid> boost`:
 Knife ATK/SPD 999, Wooden Shield DEF/HP 999, humans' HP 9999; re-run to heal). At the start of a fight two face-down cards decide who attacks first: the user's tip is that the "first" card sits
 slightly closer to the screen centre than the other, so the initiator can always pick it (cards can be swapped back and forth like a shell game).
+Walking: key presses sent while the piece is animating are ignored, so send one arrow per step with ~2 s between them. The game asks "Move to this space?" (Yes is preselected, E confirms): once with
+steps left (it just stops you early; answering Yes here ended the turn's walk differently than expected) and once at 0 spaces left (confirming lands you). The Crystal Choker turn replaces
+this with free-cursor destination targeting (arrow keys move a floating cursor over the map; it does not snap to spaces and is slow to aim by screenshot). The player struct has no board position
+(a before/after diff of a 5-space walk changed only counters), so a position teleport needs the position to be found elsewhere.
+Fight flow (verified: Player 2 vs a Rogue on a plain space, 2025-11-18): Battle Explanation (E) > two face-down cards (E picks) > action menu: attacker I = off. magic (Pickpocket), O = Strike, Q = Attack,
+E = skill (Charge), Z = Information, X = Prediction; defender side uses Counter / Defend / Give Up / def. magic on the matching keys > the animation plays out. With the boost a 21 HP Rogue dies to one Attack.
 
 ## 4. Logic and validation
 
