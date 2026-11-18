@@ -328,6 +328,10 @@ the Dark effect carried by the Knife: **a weapon can carry a shield-hook effect 
 shield effect), one defended round each in a PvP fight (Pickpocket then Defend): both ended at **HP 9997** (max 9999), so Sun, a shield effect that heals the wielder on Defend, fires from a **weapon** through the
 helper, for both players. Why 9997 and not 9999: the user's explanation (likely right, not yet tested) is that Defend procs the heal to full first and the attacker's Pickpocket damage then goes through; with both players at MG 1 that damage is tiny (2). Check done: with MG 201 on both players (Knife MAG set to 200, same Pickpocket vs Defend, both at HP 100) the defender ended at **9550** = 9999 minus 449, so Sun healed to full first and the attacker's magic damage then landed, and it scales with MG (2 at MG 1, 449 at MG 201). Equal MG on both sides lets the damage through; blocking it needs the defender's MG far above the attacker's. Explanation confirmed. Roll byte and table restored
 afterwards. Odds were forced, so the 12 percent proc itself is still the compiled value, not the record's.
+**Odds from the item's chance byte (2025-11-18, exe built with `make_cross_kind_test.py --odds --effect 31`, Sun on the Knife, no forced roll):** the Knife's record chance byte (`+0x139` of its item struct, written live) decides.
+Chance 0: Player 2 defended at HP 100 and was not healed (HP 73 after the Pixie's Sleepy). Chance 100: Player 1 defended at HP 100 and ended at **8481** (healed to full, then the opponent's damage). So **a weapon carrying a
+shield effect now rolls its proc against its own chance byte**, not the shield's or a compiled 12 percent. One sample at each end; the intermediate values (for example 50) are not tested, and the other eight roll
+sites (Binder, Mirror, ...) share the same two routines but were not played.
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
 ### 3.1 Test harness (2025-11-18)
