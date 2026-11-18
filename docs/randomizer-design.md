@@ -334,6 +334,20 @@ shield effect now rolls its proc against its own chance byte**, not the shield's
 sites (Binder, Mirror, ...) share the same two routines but were not played.
 Note from the user: two players cannot fight in a city with no monster present, so PvP needs a plain space; monster fights are enough for defend-hook tests.
 
+**Table builder (`dokapon_rando/cross_pool.py`, tests in `tests/test_cross_pool.py`):** decides who carries what and builds the three tables for `cross_kind.build_helper`.
+`build_mixed(MixedSettings, rng)` deals each shield effect (`copies` times) to carriers drawn from one pool of shields, weapons and accessories, never two effects on one item, and returns the tables, a
+`(kind, id) -> chance byte` map for the carriers, and the placement list (`describe()` makes the spoiler lines). Options: which kinds may carry, `keep_shield_effects` (vanilla shields keep theirs and
+the others are dealt elsewhere; off = every shield rejoins the pool), `excluded` items, `always_proc`, `odds_range`. Odds default to the effect's vanilla percent (101 for Athena's and Dark, which never roll).
+
+**Where the mixed pool stands (end of 2025-11-18):**
+- Done and played: the defend-hook lookup (shield, then weapon, then accessory) with Dark, Sun, a weapon and an accessory carrier, and odds read from the carrier's chance byte (Sun at 0 and 100).
+- Done, tests only: the nine roll sites redirected to the odds routines, the table builder, the x86-interpreter checks.
+- Not done: (1) the attack-hook half, shields and accessories carrying weapon effects; (2) writing the carrier chance bytes: shield and weapon have data-file writers (`shield_effects.write_chances`,
+  `weapon_effects.write_chances`), the accessory record has no table spec yet; (3) a weapon that already has a weapon effect shares its one chance byte, so put such weapons in `excluded`; (4) a hex-mod
+  install route for the added `.dkmod` section (the stock installer refuses edits past EOF, so the test builds are patched directly); (5) only Sun and Dark have been played through the helper, intermediate
+  odds and Binder/Mirror/Warrior/Metal Guard/Cursed/Dokapon are untested; (6) accessory-only effects use separate code per site; (7) the descriptions in the shops do not yet say what a carrier does.
+- Next in order: accessory table spec and chance writer, the install route, then the attack-hook half, then wire `build_mixed` into `__main__` behind a flag.
+
 ### 3.1 Test harness (2025-11-18)
 
 The game can be driven headlessly on the dev PC: `tools/live/drive.py` (scan-code keyboard + screenshots; the key flow for a 2-player Normal Mode game is in its header),
