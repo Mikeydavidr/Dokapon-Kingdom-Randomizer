@@ -342,11 +342,10 @@ the others are dealt elsewhere; off = every shield rejoins the pool), `excluded`
 **Where the mixed pool stands (end of 2025-11-18):**
 - Done and played: the defend-hook lookup (shield, then weapon, then accessory) with Dark, Sun, a weapon and an accessory carrier, and odds read from the carrier's chance byte (Sun at 0 and 100).
 - Done, tests only: the nine roll sites redirected to the odds routines, the table builder, the x86-interpreter checks.
-- Not done: (1) the attack-hook half, shields and accessories carrying weapon effects; (2) writing the carrier chance bytes: shield and weapon have data-file writers (`shield_effects.write_chances`,
-  `weapon_effects.write_chances`), the accessory record has no table spec yet; (3) a weapon that already has a weapon effect shares its one chance byte, so put such weapons in `excluded`; (4) a hex-mod
+- Not done: (1) the attack-hook half, shields and accessories carrying weapon effects; (2) DONE: `cross_pool.write_carrier_chances` writes the carriers' chance bytes (shield tail 0, weapon tail 2, accessory tail 0; checked against the real data file); (3) a weapon that already has a weapon effect shares its one chance byte, the builder excludes those weapons, and the four accessories whose own effect reads the byte (Squid Ring, Mirror/Dodge Necklace, Angel Choker), unless `protect_own_odds` is off (the data file has 67 weapons and 33 accessories); (4) a hex-mod
   install route for the added `.dkmod` section (the stock installer refuses edits past EOF, so the test builds are patched directly); (5) only Sun and Dark have been played through the helper, intermediate
   odds and Binder/Mirror/Warrior/Metal Guard/Cursed/Dokapon are untested; (6) accessory-only effects use separate code per site; (7) the descriptions in the shops do not yet say what a carrier does.
-- Next in order: accessory table spec and chance writer, the install route, then the attack-hook half, then wire `build_mixed` into `__main__` behind a flag.
+- Next in order: the install route, then the attack-hook half, then wire `build_mixed` into `__main__` behind a flag.
 
 ### 3.1 Test harness (2025-11-18)
 

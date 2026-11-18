@@ -68,3 +68,33 @@ def test_same_seed_same_result():
     a = cp.build_mixed(cp.MixedSettings(), random.Random(9))
     b = cp.build_mixed(cp.MixedSettings(), random.Random(9))
     assert a == b and cp.describe(a)
+
+
+def test_protected_items_are_never_carriers():
+    from dokapon_rando import weapon_effects
+    own = {w for w, e in weapon_effects.vanilla_assignment().items() if e}
+    for seed in range(30):
+        r = cp.build_mixed(cp.MixedSettings(), random.Random(seed))
+        for k, i, _ in r.placed:
+            assert not (k == "weapon" and i in own)
+            assert not (k == "accessory" and (i in cp.ACCESSORIES_WITH_OWN_ODDS or i > 33))
+            assert not (k == "weapon" and i > 67)
+
+
+def test_carrier_chances_written_to_the_data_file():
+    import os
+    from pathlib import Path
+    from dokapon_rando.gamefile import GameFile
+    from dokapon_rando.shuffle import equipment_specs
+    from dokapon_rando.tables import read_table
+    dat = os.environ.get("DKK_STAGEBASE")
+    if not dat or not Path(dat).exists():
+        pytest.skip("set DKK_STAGEBASE")
+    g = GameFile(dat)
+    r = cp.build_mixed(cp.MixedSettings(odds_range=(30, 40)), random.Random(4))
+    cp.write_carrier_chances(g, r)
+    slots = {"weapon": 2, "shield": 0, "accessory": 0}
+    for spec, kind in zip(equipment_specs(g), ("weapon", "shield", "accessory")):
+        for rec in read_table(g.data, spec).records:
+            if (kind, rec.id) in r.odds:
+                assert rec.tail[slots[kind]] == r.odds[(kind, rec.id)]

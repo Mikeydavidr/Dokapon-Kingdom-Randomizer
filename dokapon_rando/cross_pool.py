@@ -19,8 +19,10 @@ from . import cross_kind as ck
 from .effects_common import ALWAYS
 from .shield_effects import EFFECTS, SHIELD_COUNT
 
-WEAPON_IDS = range(1, ck.WEAPON_TABLE_SIZE)          # id 0 is not an item
-ACCESSORY_IDS = range(1, ck.ACCESSORY_TABLE_SIZE)
+WEAPON_IDS = range(1, 68)                            # the data file has 67 weapons, ids 1..67
+ACCESSORY_IDS = range(1, 34)                         # 33 accessories (the runtime table has 40 slots)
+# Accessories whose own effect reads the record's chance byte (Squid Ring, Mirror Necklace, Dodge Necklace, Angel Choker): a carried effect would share it
+ACCESSORIES_WITH_OWN_ODDS = frozenset({13, 20, 21, 22})
 KINDS = ("shield", "weapon", "accessory")
 
 
@@ -31,6 +33,7 @@ class MixedSettings:
     kinds: tuple[str, ...] = KINDS                    # which kinds may carry
     keep_shield_effects: bool = False
     excluded: frozenset[tuple[str, int]] = frozenset()
+    protect_own_odds: bool = True                     # also exclude the accessories above and every weapon that has a weapon effect
     always_proc: bool = False
     odds_range: tuple[int, int] | None = None
 
@@ -52,7 +55,12 @@ class MixedResult:
 
 def _pool(s: MixedSettings, taken: set[int]) -> list[tuple[str, int]]:
     ids = {"shield": range(1, SHIELD_COUNT + 1), "weapon": WEAPON_IDS, "accessory": ACCESSORY_IDS}
-    pool = [(k, i) for k in KINDS if k in s.kinds for i in ids[k] if (k, i) not in s.excluded]
+    out = set(s.excluded)
+    if s.protect_own_odds:
+        from . import weapon_effects
+        out |= {("accessory", i) for i in ACCESSORIES_WITH_OWN_ODDS}
+        out |= {("weapon", w) for w, e in weapon_effects.vanilla_assignment().items() if e}
+    pool = [(k, i) for k in KINDS if k in s.kinds for i in ids[k] if (k, i) not in out]
     return [(k, i) for k, i in pool if not (k == "shield" and i in taken)]
 
 
@@ -92,3 +100,29 @@ def build_mixed(s: MixedSettings, rng: random.Random) -> MixedResult:
 
 def describe(result: MixedResult) -> list[str]:
     return [f"{kind} {item}: {EFFECTS[e].name} ({result.odds[(kind, item)]}%)" for kind, item, e in sorted(result.placed)]
+
+
+def accessory_spec(game):
+    """Accessory records: tail byte 0 is the chance byte (100 = always/passive for the ones with no roll)."""
+    from .shuffle import equipment_specs
+    return equipment_specs(game)[2]
+
+
+def write_carrier_chances(game, result: MixedResult) -> None:
+    """Write each carrier's chance byte into the data file: shield tail byte 0, weapon tail byte 2, accessory tail byte 0."""
+    from .tables import read_table, write_table
+    from .shuffle import equipment_specs
+    specs = dict(zip(("weapon", "shield", "accessory"), equipment_specs(game)))
+    slots = {"weapon": 2, "shield": 0, "accessory": 0}
+    for kind, spec in specs.items():
+        want = result.chances(kind)
+        if not want:
+            continue
+        table = read_table(game.data, spec)
+        if table is None:
+            raise ValueError(f"couldn't recognize the {kind} table")
+        at = slots[kind]
+        for rec in table.records:
+            if rec.id in want:
+                rec.tail = rec.tail[:at] + bytes([want[rec.id]]) + rec.tail[at + 1:]
+        write_table(game.data, table)
