@@ -4,6 +4,7 @@ usage: python players.py <pid> show
        python players.py <pid> equip PLAYER ACCESSORY_ID [--chance PERCENT]      (accessory id 0 = take it off)
        python players.py <pid> chance ACCESSORY_ID PERCENT
        python players.py <pid> dump [PLAYER [START END]]                (hex of the player struct's 0x60..0xD8: ids, ability slots, known-bitsets)
+       python players.py <pid> boost                           (test helper: Knife ATK/SPD 999, Wooden Shield DEF/HP 999, every player's HP to 9999; re-run after a fight to heal)
        python players.py <pid> state OFFSET VALUE             (write an int32 at B+OFFSET; e.g. 0x746f8 = Crystal Choker turn-start chance)
        python players.py <pid> poke PLAYER OFFSET VALUE       (write one byte at player+OFFSET; for finding which byte is which UI slot)
 show prints the week and weekday (exe global RVA 0x8A8408 -> state + 0x20, week u16 at +0x1C, weekday u16 at +0x1E, Sun 0), the
@@ -20,7 +21,7 @@ import struct
 
 ap = argparse.ArgumentParser()
 ap.add_argument("pid", type=int)
-ap.add_argument("action", choices=["show", "equip", "chance", "dump", "poke", "state"])
+ap.add_argument("action", choices=["show", "equip", "chance", "dump", "poke", "state", "boost"])
 ap.add_argument("a", nargs="?", type=lambda s: int(s, 0))
 ap.add_argument("b", nargs="?", type=lambda s: int(s, 0))
 ap.add_argument("c", nargs="?", type=lambda s: int(s, 0))
@@ -131,6 +132,18 @@ if args.action == "dump":
         print(f"player {n}:")
         for o in range(args.b if args.b is not None else 0x60, args.c if args.c is not None else 0xD8, 16):
             print(f"  +{o:#05x}  " + " ".join(f"{b:02x}" for b in p[o:o + 16]))
+    raise SystemExit
+
+if args.action == "boost":
+    knife, wood = base + 0x2B5C0 + 1 * 0x170, base + 0x31A80 + 1 * 0x150          # item structs: u16 ATK/DEF/MAG/SPD at +0x120, a shield's HP at +0x128
+    write(knife + 0x120, struct.pack("<H", 999))
+    write(knife + 0x126, struct.pack("<H", 999))
+    write(wood + 0x122, struct.pack("<H", 999))
+    write(wood + 0x128, struct.pack("<H", 999))
+    for n in range(8):
+        if read(player_addr(base, n) + 0x70, 4) == bytes(4):                  # humans only
+            write(player_addr(base, n) + 0x3C, struct.pack("<H", 9999))
+    print("boosted: Knife ATK/SPD 999, Wooden Shield DEF/HP 999, human players' HP 9999")
     raise SystemExit
 
 if args.action == "state":

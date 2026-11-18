@@ -302,7 +302,13 @@ The game can be driven headlessly on the dev PC: `tools/live/drive.py` (scan-cod
 global data: the ints at RVA `0x8A8A7C` and `0x8A8A94` read 2 and 6 on the board command menu, 3 and 7 on the Info menu (key X), 4 and 7 on View Space / Speed Up / Map (key I), and return
 to 2 and 6 when backing out (Q). The rest of the global-data diff is UI text buffers and counters (`snap.py saveimg` / `diffimg ... --noise`). Board command keys: Q spell/back,
 O look/view, I view space, X info (Stats, Equip, Assets, Items, Towns, Standing; Save, Title). Randomness (turn order, spinner, encounters) means a script must check state after each step; the
-cheap reliable signals are the calendar, the player bytes, and the UI ints above.
+cheap reliable signals are the calendar, the player bytes, and the UI ints above (they only separate the command menu, 2 and 6, from everything else, 3 and 7: the spinner reads 3 7 too).
+
+Turn flow with the keys (verified 2025-11-18): on the command ring Q = Move, O = Items, I = Look, X = Data (the highlighted one shows in a bubble; E activates it). Q opens the spinner,
+E stops it ("N Spaces Left"), then arrow keys steer at forks, I = Auto path (orange arrows mark the reachable spaces; O in that mode shows both players' stat and gear panels), E = OK, Q = Back.
+To start a fight between the two players both must stand on a plain (yellow) space; the first to land there meets a random monster, so boost first (`players.py <pid> boost`:
+Knife ATK/SPD 999, Wooden Shield DEF/HP 999, humans' HP 9999; re-run to heal). At the start of a fight two face-down cards decide who attacks first: the user's tip is that the "first" card sits
+slightly closer to the screen centre than the other, so the initiator can always pick it (cards can be swapped back and forth like a shell game).
 
 ## 4. Logic and validation
 
