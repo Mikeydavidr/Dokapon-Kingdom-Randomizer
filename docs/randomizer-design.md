@@ -362,6 +362,12 @@ original) and writes `dkrando-install.json` (hashes, which files were new); `res
 way; its output is byte-identical to the build that was played. The weapon-effect, shield-effect and start-abilities patches now use it too (`slack(rva, code)` puts code in the zero padding at the end of .text and maps it once; `hex_mod()` / `write()` export a patch that has no appended section as the ConnectModInstaller hex; the hex files and data files they produce are byte-identical to before). The `tools/testpatch` makers that predate this still build their own bytes.
 The older ActualGame install predates the manifest (its backups are `.pre-mixed` and `.vanilla`).
 
+**Further carried-effect tests (set up 2025-11-18, not yet fought):** `tools/live/cross_table.py` now also writes the attack hook's tables (`attack-weapon|attack-shield|attack-accessory ITEM CASE`, -1 = none) and the new
+`tools/live/item_poke.py` writes or shows bytes in an item struct (chance byte `+0x139`, stats `+0x120`). In the running seed-11 build I set: Wooden Shield (id 1) carries attack case 9 (Instant kill) with chance byte 101, the Knife (id 1)
+carries defend effect 21 (Binder) with chance 101, Knife ATK 1 and the Wooden Shield's ATK/DEF 0. To do: (a) Player attacks a monster with Knife + Wooden Shield, expecting a one-hit kill from the shield; (b) a monster or the other player
+attacks a Knife wearer, expecting Binder's reflect. Blocker so far: both players are far from a plain space and several walks ended on item, roshambo or event spaces (a monster fight needs a plain space; the board position is still not
+readable from memory), so the fights were not reached. Animation/text for carried effects: still to look at in the same fights.
+
 ### 3.1 Test harness (2025-11-18)
 
 The game can be driven headlessly on the dev PC: `tools/live/drive.py` (scan-code keyboard + screenshots; the key flow for a 2-player Normal Mode game is in its header),
