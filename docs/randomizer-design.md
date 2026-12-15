@@ -63,6 +63,21 @@ d) **Candidate new effects.** *Unbreakable* (the item never breaks; for weapons,
   the "unlocked skills" are stored per player. Skill records are `[id][byte][byte][category] name`; e.g. Charge 100/0x19/1, Steal 100/0x0F/1, Rob 50/0x00/2, Waterfall
   100/0x00/3 (meaning of the bytes is not yet verified; the first looks like a chance or cost). A skill's proc odds beyond that are compiled into the code
   (as with weapons and shields), so changing Waterfall's weapon-break chance needs a patch once the roll site is found.
+  - **SOLVED (2026-12-15): the skill chain is two ids per class, in stageBase, and the randomizer changes them (`dokapon_rando/skill_tree.py`, `mixed --skill-tree shuffle|random`).**
+    A job-level gain runs code at `0x1401957E5..0x14019583A`: every won fight adds 1 to the current job's counter (player `+0x7C + 6*class`: bytes `+0..+3` = flags and the equipped skill at `+2`,
+    `+4` = job level 0..5, `+5` = win counter, capped at 99); when the counter reaches the class's wins-per-level (class struct `+0x6F7`: 7 for most classes, 8 for four, 10 for two) the level goes up,
+    the counter resets and `[player+0x460] |= 2`. The code after it picks the offered skill from the **class struct** (returned by `0x1401F0650`: `[exe global RVA 0x8A8408] + 0x6070 + (gender + 2*class) * 0x7B8`):
+    **job level 1 offers the skill at class `+0x6F8` (A), job level 3 the one at `+0x6FC` (B)**; the other levels offer none. The earlier "12-byte records at `+0x7C`" were really 6-byte per-class records (the dumps
+    only looked 12 apart because of the interleaved level and counter bytes). The class struct is filled from a table in stageBase at `0x18388` (current build; found by pattern, so the old build works too): 24 records
+    of 12 bytes, `3C 00 00 00 | class | gender | class+1 | skill A | skill B | field value | 0x64 | 00`, both genders identical (Warrior `... 00 00 01 02 03 19 64 00`: Muscle at level 1, Overload at level 3).
+    Vanilla: Warrior Muscle/Overload, Magician Meditate/Restrict, Thief Steal/Escape, Cleric Heal/Prayer, Spellsword Chakra/Pierce, Alchemist Alchemy/Debug, Ninja Sneak Hit/Decoy, Monk Soul Fire/Afterburn,
+    Acrobat Play Dumb/????, Robo Knight Copy/Harden, Hero Glory/Guard, Afro Delete/Delete (class 11 is left alone). The "field value" (0x19..0x1E, class struct `+0x700`) is unexplained and untouched. The start skill (Charge)
+    is not in this table. **Played:** with `--skill-tree shuffle --seed 11` the live class structs held the shuffled ids (Warrior 33/7) and a Level 1 Warrior's first job level-up offered "Charge to ????" (vanilla: Muscle).
+    The yes/no handling of that prompt is two dialogs ("Forget your current skill for X?", then "Are you sure you don't want to change?" after a No); I answered both wrongly and did not see the new id stored, so the accept path is unverified.
+  - **Where data patches have to go (2026-12-15): into `assets/Data_eng.cpk`, not the loose `assets/Data_eng/dataSeq_EN/stageBase_EN.DAT`.** The game ignores the loose file: a same-length text edit left no trace in memory (the original text was there), and the archive holds
+    stageBase raw at offset 8192, byte for byte the extracted file. `mixed.install_to` used to copy the data file loose, so the mixed pool's data side (carrier chance bytes, the weapon odds fill) never reached the game, which fits every carried-effect test needing
+    `item_poke ... 0x139 101`. It now writes the file into the archive in place (`cpk.locate` finds it by its first and last 4 KB, `patcher.install_inside` keeps an `.dkrando-orig` copy of the whole archive and the manifest entry, `restore` puts it back). Same size only. Earlier results
+    that poked every value live are unaffected; runs that relied on the data file (none that I know of) would have used vanilla data.
   - **Skill-tree trace, first pass (2025-11-17, static + the live dumps).** (1) The player's class data repeats in **12-byte records starting at `player+0x7C`**:
     `[01 01 <equipped skill id> 00] [..4 bytes..] [..4 bytes..]`; the skill byte is offset 2 (record 0 `+0x7E`, record 1 `+0x8A`). A Charge to Steal upgrade changed record 1; a Charge to
     Muscle upgrade changed record 0. Which record belongs to which class is not yet known (a Thief had its Steal in record 1, so records are not simply indexed by the stageBase class id

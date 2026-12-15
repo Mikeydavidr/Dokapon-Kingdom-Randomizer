@@ -2,7 +2,7 @@
 
 The helper is too big for .text's slack, so it lives in an appended section (pe_section.py) and the ConnectModInstaller's hex mods,
 which cannot grow the file, cannot carry it. Instead this writes a complete patched DkkStm.exe (built from the vanilla one) next to the
-patched data file; `install_to` puts both into the game folder (patcher.py keeps the originals; `restore` undoes it). The hooks are described
+patched data file; `install_to` puts the exe into the game folder and the data file into the Data_eng archive (patcher.py keeps the originals; `restore` undoes it). The hooks are described
 as a patcher.PatchSet in `patch_set`. Patched spots in .text:
   * the shield-id read of the shield dispatcher (site A) calls the lookup;
   * the Dokapon Shield's damage reduction (site B, `cmp byte [rax+0x148], 0x27`) asks the lookup too, so a carried Dokapon reduces damage;
@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import cross_pool, patcher
-from . import start_abilities, weapon_effects
+from . import cpk as cpk_module
+from . import skill_tree, start_abilities, weapon_effects
 from .attack_kind import AttackHelper
 from .cross_kind import Helper
 from .gamefile import FILE_NAME, GameFile
@@ -72,20 +73,29 @@ def patch_exe(vanilla: bytes | bytearray, helper: Helper, odds: bool = True, att
 class MixedBuild:
     exe: bytearray
     game: GameFile
+    vanilla_dat: bytes
     result: cross_pool.MixedResult
     log: list[str] = field(default_factory=list)
 
 
 def build(dat: str | Path, vanilla_exe: bytes, settings: cross_pool.MixedSettings, seed: int) -> MixedBuild:
     game = GameFile(dat)
+    vanilla_dat = bytes(game.data)
     result = cross_pool.build_mixed(settings, random.Random(seed + 0x3C1))
     cross_pool.write_carrier_chances(game, result)
     names = _names(game)
+    skill_log = []
+    if settings.skill_tree:
+        vanilla_tree = skill_tree.read(game.data)
+        new_tree = skill_tree.randomize(vanilla_tree, random.Random(seed + 0x5C1), settings.skill_tree)
+        skill_tree.write(game.data, new_tree)
+        skill_log = ["skill tree " + line for line in skill_tree.describe(game.data, new_tree)]
     def when(kind, item):
         return "always" if result.odds[(kind, item)] > 100 else f"{result.odds[(kind, item)]}%"
     log = ([f"{kind} {names[kind].get(item, item)}: {EFFECTS[e].name} ({when(kind, item)})" for kind, item, e in sorted(result.placed)]
-           + [f"{kind} {names[kind].get(item, item)}: attack effect '{weapon_effects.EFFECTS[c].short}' ({when(kind, item)})" for kind, item, c in sorted(result.attack_placed)])
-    return MixedBuild(patch_exe(vanilla_exe, result.helper(), attack=result.attack_helper(), start_offense=settings.start_offense), game, result, log)
+           + [f"{kind} {names[kind].get(item, item)}: attack effect '{weapon_effects.EFFECTS[c].short}' ({when(kind, item)})" for kind, item, c in sorted(result.attack_placed)]
+           + skill_log)
+    return MixedBuild(patch_exe(vanilla_exe, result.helper(), attack=result.attack_helper(), start_offense=settings.start_offense), game, vanilla_dat, result, log)
 
 
 def _names(game: GameFile) -> dict[str, dict[int, str]]:
@@ -104,7 +114,10 @@ def write_mod(b: MixedBuild, out: str | Path) -> Path:
     return out
 
 
-def install_to(out: str | Path, game_dir: str | Path, data_subdir: str = "assets/Data_eng/dataSeq_EN") -> list[str]:
-    """Install the built exe and data file into the game folder (patcher.install keeps the originals; `patcher.restore` puts them back)."""
+def install_to(b: MixedBuild, out: str | Path, game_dir: str | Path, cpk: str = "assets/Data_eng.cpk") -> list[str]:
+    """Install the built exe and the data file into the game folder (patcher keeps the originals; `patcher.restore` puts them back).
+    The game reads stageBase from inside the Data_eng archive, not from a loose file (cpk.py), so the data file is written into the archive in place."""
     out = Path(out)
-    return patcher.install(game_dir, {"DkkStm.exe": out / "DkkStm.exe", f"{data_subdir}/{FILE_NAME}": out / "Assets" / FILE_NAME})
+    log = patcher.install(game_dir, {"DkkStm.exe": out / "DkkStm.exe"})
+    offset = cpk_module.locate(Path(game_dir) / cpk, b.vanilla_dat)
+    return log + patcher.install_inside(game_dir, cpk, offset, b.vanilla_dat, bytes(b.game.data))

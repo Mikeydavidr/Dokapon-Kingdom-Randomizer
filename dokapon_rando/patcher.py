@@ -164,6 +164,36 @@ def install(game_dir: str | Path, files: dict[str, str | Path]) -> list[str]:
     return log
 
 
+def install_inside(game_dir: str | Path, rel: str, offset: int, old: bytes, new: bytes) -> list[str]:
+    """Overwrite `len(new)` bytes at `offset` of an existing big file (an archive) in place; the whole file is first copied to `<name>.dkrando-orig` (once).
+    The bytes there must be `old` (the vanilla ones) or our own earlier write (the manifest says the file is ours and unchanged since). Same size only."""
+    if len(old) != len(new):
+        raise ValueError("an in-place write keeps the size")
+    game = Path(game_dir)
+    manifest = _manifest(game)
+    dst = game / rel
+    entry = manifest["files"].get(rel)
+    backup = dst.with_name(dst.name + BACKUP_SUFFIX)
+    ours = bool(entry and _sha(dst) == entry["sha256"])
+    with open(dst, "rb") as f:
+        f.seek(offset)
+        there = f.read(len(old))
+    if there != old and not ours:
+        raise ValueError(f"{rel}: unexpected bytes at {offset:#x} (neither the vanilla file nor our earlier write)")
+    log = []
+    if not backup.exists() and not ours:
+        shutil.copy2(dst, backup)
+        log.append(f"{rel}: original saved as {backup.name}")
+    elif ours:
+        log.append(f"{rel}: replacing our earlier write")
+    with open(dst, "r+b") as f:
+        f.seek(offset)
+        f.write(new)
+    manifest["files"][rel] = {"sha256": _sha(dst), "created": False}
+    (game / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    return log
+
+
 def restore(game_dir: str | Path) -> list[str]:
     """Undo `install`: put the saved originals back (a file that did not exist before is removed) and forget the manifest."""
     game = Path(game_dir)

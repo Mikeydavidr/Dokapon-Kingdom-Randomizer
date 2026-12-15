@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dokapon_rando import cross_pool, mixed
+from dokapon_rando import cross_pool, mixed, patcher
 from dokapon_rando.exe import foff
 from dokapon_rando.shield_effects import ID_SITE_A
 
@@ -58,11 +58,21 @@ def test_patching_a_patched_exe_is_refused():
 def test_install_to_backs_up(tmp_path):
     vanilla = Path(EXE).read_bytes()
     out, game = tmp_path / "out", tmp_path / "game"
-    mixed.write_mod(mixed.build(DAT, vanilla, cross_pool.MixedSettings(), 2), out)
-    (game / "assets/Data_eng/dataSeq_EN").mkdir(parents=True)
+    b = mixed.build(DAT, vanilla, cross_pool.MixedSettings(skill_tree="shuffle"), 2)
+    mixed.write_mod(b, out)
+    (game / "assets").mkdir(parents=True)
     (game / "DkkStm.exe").write_bytes(b"old")
-    mixed.install_to(out, game)
+    archive = b"CPK " + bytes(4092) + b.vanilla_dat + b"tail"                   # the game's archive holds the data file raw
+    (game / "assets/Data_eng.cpk").write_bytes(archive)
+    mixed.install_to(b, out, game)
     assert (game / "DkkStm.exe.dkrando-orig").read_bytes() == b"old" and (game / "DkkStm.exe").stat().st_size > 1000
+    patched = (game / "assets/Data_eng.cpk").read_bytes()
+    assert (game / "assets/Data_eng.cpk.dkrando-orig").read_bytes() == archive and len(patched) == len(archive)
+    assert patched[4096:4096 + len(b.vanilla_dat)] == bytes(b.game.data) != b.vanilla_dat
+    mixed.install_to(b, out, game)                                                # again: replaces our own write, the original stays
+    assert (game / "assets/Data_eng.cpk.dkrando-orig").read_bytes() == archive
+    patcher.restore(game)
+    assert (game / "assets/Data_eng.cpk").read_bytes() == archive and (game / "DkkStm.exe").read_bytes() == b"old"
 
 
 def test_attack_hook_is_patched_and_vanilla_weapon_odds_are_in_the_data_file():
@@ -83,8 +93,9 @@ def test_attack_hook_is_patched_and_vanilla_weapon_odds_are_in_the_data_file():
 def test_command_line_mixed_and_restore(tmp_path):
     from dokapon_rando.__main__ import main
     game = tmp_path / "game"
-    (game / "assets/Data_eng/dataSeq_EN").mkdir(parents=True)
+    (game / "assets").mkdir(parents=True)
     (game / "DkkStm.exe").write_bytes(b"old exe")
+    (game / "assets/Data_eng.cpk").write_bytes(b"CPK " + bytes(4092) + Path(DAT).read_bytes())
     main(["mixed", "--dat", DAT, "--exe", EXE, "--out", str(tmp_path / "out"), "--seed", "3", "--attack-effects", "all", "--install-to", str(game)])
     assert (game / "DkkStm.exe").stat().st_size > 1000
     main(["restore", "--game", str(game)])
