@@ -35,6 +35,9 @@ def focus() -> None:
     h = u.FindWindowW(None, TITLE)
     if not h:
         raise SystemExit("game window not found")
+    if u.IsIconic(h):
+        u.ShowWindow(h, 9)                                   # SW_RESTORE: a minimized window cannot take the keys
+        time.sleep(1.0)
     u.SetForegroundWindow(h)
     time.sleep(0.4)
 
