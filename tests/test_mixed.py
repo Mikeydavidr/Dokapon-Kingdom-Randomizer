@@ -21,9 +21,9 @@ def test_build_hooks_site_a_and_appends_the_section(tmp_path):
     assert struct.unpack_from("<H", b.exe, pe + 6)[0] == struct.unpack_from("<H", vanilla, pe + 6)[0] + 1
     o = foff(ID_SITE_A)
     assert b.exe[o] == 0xE8 and len(b.exe) > len(vanilla)
-    assert len(b.log) == 9
+    assert len(b.log) == 8
     mixed.write_mod(b, tmp_path)
-    assert (tmp_path / "DkkStm.exe").stat().st_size == len(b.exe) and (tmp_path / "spoiler.txt").read_text().count("\n") == 9
+    assert (tmp_path / "DkkStm.exe").stat().st_size == len(b.exe) and (tmp_path / "spoiler.txt").read_text().count("\n") == 8
 
 
 def test_patching_a_patched_exe_is_refused():

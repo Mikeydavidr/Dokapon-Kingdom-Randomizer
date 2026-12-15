@@ -31,11 +31,14 @@ ACCESSORY_IDS = range(1, 34)                         # 33 accessories (the runti
 # Accessories whose own effect reads the record's chance byte (Squid Ring, Mirror Necklace, Dodge Necklace, Angel Choker): a carried effect would share it
 ACCESSORIES_WITH_OWN_ODDS = frozenset({13, 20, 21, 22})
 KINDS = ("shield", "weapon", "accessory")
+# Defend effects that do nothing when carried (played 2026-12-15): Dokapon's damage reduction is a second check on the wearer's literal shield id
+# (`cmp byte [rax+0x148], 0x27` at 0x140175405), which the lookup hook does not cover. Left out of the default pool.
+CARRY_UNSUPPORTED = frozenset({39})
 
 
 @dataclass
 class MixedSettings:
-    effects: tuple[int, ...] = tuple(EFFECTS)
+    effects: tuple[int, ...] = tuple(e for e in EFFECTS if e not in CARRY_UNSUPPORTED)
     attack_effects: tuple[int, ...] = ()              # weapon-effect cases (0..21) to deal as carried effects
     keep_weapon_effects: bool = True
     copies: int = 1

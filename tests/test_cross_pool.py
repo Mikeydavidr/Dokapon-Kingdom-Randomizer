@@ -8,14 +8,16 @@ from dokapon_rando import cross_pool as cp
 from dokapon_rando.effects_common import ALWAYS
 from dokapon_rando.shield_effects import EFFECTS
 
+DEFAULT = [e for e in EFFECTS if e not in cp.CARRY_UNSUPPORTED]      # the default pool: Dokapon (39) does nothing when carried
+
 
 def test_every_effect_placed_once_and_tables_have_the_right_sizes():
     for seed in range(30):
         r = cp.build_mixed(cp.MixedSettings(), random.Random(seed))
         assert (len(r.shield), len(r.weapon), len(r.accessory)) == (ck.SHIELD_TABLE_SIZE, ck.WEAPON_TABLE_SIZE, ck.ACCESSORY_TABLE_SIZE)
-        assert sorted(e for _, _, e in r.placed) == sorted(EFFECTS)
-        assert sum(1 for t in (r.shield, r.weapon, r.accessory) for v in t if v) == len(EFFECTS)
-        assert len({(k, i) for k, i, _ in r.placed}) == len(EFFECTS)
+        assert sorted(e for _, _, e in r.placed) == sorted(DEFAULT)
+        assert sum(1 for t in (r.shield, r.weapon, r.accessory) for v in t if v) == len(DEFAULT)
+        assert len({(k, i) for k, i, _ in r.placed}) == len(DEFAULT)
 
 
 def test_helper_builds_from_the_result():
@@ -41,7 +43,7 @@ def test_excluded_items_never_carry():
 
 def test_only_chosen_kinds_carry():
     r = cp.build_mixed(cp.MixedSettings(kinds=("accessory",)), random.Random(3))
-    assert not any(r.shield) and not any(r.weapon) and sum(1 for v in r.accessory if v) == len(EFFECTS)
+    assert not any(r.shield) and not any(r.weapon) and sum(1 for v in r.accessory if v) == len(DEFAULT)
 
 
 def test_odds_vanilla_always_and_range():
@@ -57,7 +59,7 @@ def test_odds_vanilla_always_and_range():
 
 def test_copies_and_overflow():
     r = cp.build_mixed(cp.MixedSettings(copies=3), random.Random(2))
-    assert len(r.placed) == 3 * len(EFFECTS)
+    assert len(r.placed) == 3 * len(DEFAULT)
     with pytest.raises(ValueError):
         cp.build_mixed(cp.MixedSettings(copies=100), random.Random(2))
     with pytest.raises(ValueError):
@@ -106,7 +108,7 @@ def test_attack_effects_dealt_from_the_same_pool():
         r = cp.build_mixed(cp.MixedSettings(attack_effects=tuple(range(22))), random.Random(seed))
         assert sorted(c for _, _, c in r.attack_placed) == list(range(22))
         carriers = [(k, i) for k, i, _ in r.placed] + [(k, i) for k, i, _ in r.attack_placed]
-        assert len(carriers) == len(set(carriers)) == 9 + 22                      # one effect per item
+        assert len(carriers) == len(set(carriers)) == len(DEFAULT) + 22                      # one effect per item
         assert not any(k == "weapon" and r.attack_weapon[i] == 0 for k, i, _ in r.attack_placed)   # sanity
         vanilla = {w for w, c in we.vanilla_assignment().items() if c != we.NO_EFFECT}
         assert all(not (k == "weapon" and i in vanilla) for k, i, _ in r.attack_placed + r.placed)

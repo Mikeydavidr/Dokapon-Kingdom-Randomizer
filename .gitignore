@@ -32,3 +32,4 @@ __pycache__/
 # Per-run state of the live memory tools (addresses and bytes from the game process)
 tools/live/*_state.json
 tools/live/snap_*.bin
+tools/live/shots/
