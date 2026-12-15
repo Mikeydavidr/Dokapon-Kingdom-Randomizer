@@ -38,6 +38,7 @@ class Helper:
     odds_a_at: int
     odds_b_at: int
     blob: bytes           # routines followed by the three tables, ready to write at `base`
+    dokapon_at: int = 0   # the Dokapon check (replaces `cmp byte [rax+0x148], 0x27` at 0x140175405, see _dokapon_check)
 
 
 def _lea(code_at: int, table_at: int) -> bytes:
@@ -104,6 +105,16 @@ def _odds(origin: int, source_at: int, shape_b: bool) -> bytes:
     return bytes(out)
 
 
+def _dokapon_check(origin: int, lookup_at: int) -> bytes:
+    """Replaces `cmp byte [rax + 0x148], 0x27` (the Dokapon Shield's second half, in the damage function where rbx = the battle action struct
+    and rax = its defender's shield): sets ZF as that compare did, but for the effect the lookup finds, so a weapon or an accessory that carries
+    Dokapon also reduces the damage. r8 is kept; the lookup keeps r11 and returns the effect id in eax."""
+    out = bytearray(bytes.fromhex("4150 4C8BC3"))                                  # push r8 ; mov r8, rbx   (the lookup wants the action in r8)
+    out += bytes([0xE8]) + struct.pack("<i", lookup_at - (origin + len(out) + 5))  # call lookup  -> eax
+    out += bytes.fromhex("83F827 4158 C3")                                          # cmp eax, 0x27 ; pop r8 (flags survive) ; ret
+    return bytes(out)
+
+
 def build_helper(shield: list[int] | bytes, weapon: list[int] | bytes, accessory: list[int] | bytes) -> Helper:
     """Tables map an item id to a shield-dispatcher effect id (0 = none). Sizes are fixed (see the *_TABLE_SIZE constants)."""
     for name, table, size in (("shield", shield, SHIELD_TABLE_SIZE), ("weapon", weapon, WEAPON_TABLE_SIZE), ("accessory", accessory, ACCESSORY_TABLE_SIZE)):
@@ -118,20 +129,22 @@ def build_helper(shield: list[int] | bytes, weapon: list[int] | bytes, accessory
         a = _odds(a_at, src_at, False)
         b_at = (a_at + len(a) + 15) & ~15
         b = _odds(b_at, src_at, True)
-        end = (b_at + len(b) + 15) & ~15
+        d_at = (b_at + len(b) + 15) & ~15
+        d = _dokapon_check(d_at, 0)
+        end = (d_at + len(d) + 15) & ~15
         blob = bytearray(b"\xCC" * end)
-        for at, code in ((0, lookup), (src_at, src), (a_at, a), (b_at, b)):
+        for at, code in ((0, lookup), (src_at, src), (a_at, a), (b_at, b), (d_at, d)):
             blob[at:at + len(code)] = code
-        return bytes(blob), a_at, b_at
+        return bytes(blob), a_at, b_at, d_at
 
     n = len(routines(0, 0, 0)[0])
     shield_at = n
     weapon_at = shield_at + SHIELD_TABLE_SIZE
     accessory_at = weapon_at + WEAPON_TABLE_SIZE
-    code, a_at, b_at = routines(shield_at, weapon_at, accessory_at)
+    code, a_at, b_at, d_at = routines(shield_at, weapon_at, accessory_at)
     assert len(code) == n
     blob = code + bytes(shield) + bytes(weapon) + bytes(accessory)
-    return Helper(code, shield_at, weapon_at, accessory_at, 0, a_at, b_at, blob)
+    return Helper(code, shield_at, weapon_at, accessory_at, 0, a_at, b_at, blob, d_at)
 
 
 def identity_shield_table() -> bytes:

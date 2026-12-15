@@ -8,7 +8,7 @@ from dokapon_rando import cross_pool as cp
 from dokapon_rando.effects_common import ALWAYS
 from dokapon_rando.shield_effects import EFFECTS
 
-DEFAULT = [e for e in EFFECTS if e not in cp.CARRY_UNSUPPORTED]      # the default pool: Dokapon (39) does nothing when carried
+DEFAULT = [e for e in EFFECTS if e not in cp.CARRY_UNSUPPORTED]      # the default pool (every effect not listed as unsupported)
 
 
 def test_every_effect_placed_once_and_tables_have_the_right_sizes():

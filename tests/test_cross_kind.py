@@ -235,6 +235,17 @@ class CrossKindTest(unittest.TestCase):
         self.assertTrue(run_odds(h, True, (1, 90), (1, 90), (3, 30), roll=29))
         self.assertFalse(run_odds(h, True, (1, 90), (1, 90), (3, 30), roll=30))
 
+    def test_dokapon_check_asks_the_lookup(self):
+        """site B (`cmp byte [rax+0x148], 0x27`) becomes: push r8; mov r8,rbx; call lookup; cmp eax,0x27; pop r8; ret."""
+        h = self.helper()
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+        got = [(i.mnemonic, i.op_str) for i in md.disasm(h.blob[h.dokapon_at:h.dokapon_at + 16], BASE + h.dokapon_at)]
+        self.assertEqual(got[:2], [("push", "r8"), ("mov", "r8, rbx")])
+        self.assertEqual(got[2], ("call", hex(BASE + h.lookup_at)))
+        self.assertEqual(got[3:], [("cmp", "eax, 0x27"), ("pop", "r8"), ("ret", "")])
+        self.assertEqual(h.dokapon_at % 16, 0)
+        self.assertLessEqual(h.dokapon_at + 16, h.shield_at)
+
     def test_layout(self):
         h = self.helper()
         self.assertEqual(h.shield_at % 16, 0)

@@ -5,6 +5,7 @@ which cannot grow the file, cannot carry it. Instead this writes a complete patc
 patched data file; `install_to` puts both into the game folder (patcher.py keeps the originals; `restore` undoes it). The hooks are described
 as a patcher.PatchSet in `patch_set`. Patched spots in .text:
   * the shield-id read of the shield dispatcher (site A) calls the lookup;
+  * the Dokapon Shield's damage reduction (site B, `cmp byte [rax+0x148], 0x27`) asks the lookup too, so a carried Dokapon reduces damage;
   * the nine proc-roll compares call the odds routines, so each effect rolls against its carrier's chance byte;
   * the attack side (weapon effects, function 0x140178C50) is hooked the same way: its "weapon present, read id, range check, table" head
     becomes a call to attack_kind's lookup, and the 21 first-roll compares call its odds routine. The weapons' own effects then roll against
@@ -21,7 +22,7 @@ from .attack_kind import AttackHelper
 from .cross_kind import Helper
 from .gamefile import FILE_NAME, GameFile
 from .patcher import PatchSet
-from .shield_effects import EFFECTS, ID_OLD_A, ID_SITE_A, _SHAPE_B
+from .shield_effects import EFFECTS, ID_OLD_A, ID_OLD_B, ID_SITE_A, ID_SITE_B, _SHAPE_B
 
 
 # The attack function's head (see attack_kind.py): rcx = the attacker's battle character
@@ -39,6 +40,7 @@ def patch_set(helper: Helper, odds: bool = True, attack: AttackHelper | None = N
     ps = PatchSet("mixed pool")
     at = ps.place(helper.blob)
     ps.call(ID_SITE_A, ID_OLD_A, at + helper.lookup_at)                                   # the shield-id read -> the lookup
+    ps.call(ID_SITE_B, ID_OLD_B, at + helper.dokapon_at, bytes.fromhex("6690"))           # the Dokapon Shield's second half: id 0x27 -> the effect found
     if odds:
         for eff in EFFECTS.values():
             if eff.roll_va is None:
