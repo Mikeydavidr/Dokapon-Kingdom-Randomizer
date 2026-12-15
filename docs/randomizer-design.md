@@ -545,3 +545,11 @@ Anything that decides whether the game can be finished goes through a validator.
 - Hex mods only fit the current (October 2025) Steam build and the slack at the end of `.text`; the slack is finite
   (the weapon patch ends at RVA `0x44C490`, the shield patch at `0x44C580`). Bigger code needs a new section (`tools/testpatch/add_section.py`).
 - Dynamic changes to spaces work live until a battle rebuilds the board.
+
+#### Save stash round trip (2026-12-15, `dokapon_rando/save_stash.py`, `tools/live/stash_poke.py`)
+
+Result: **works.** The writer tail hook (0x1400AB745) stores each non-zero dword of player bytes `+0x338..+0x457` (72 dwords) as an extra key `mSNN` in the player's save dict; the reader tail hook (0x1400ACF2D) reads them back into the parsed player, and the existing memcpy carries them to the live players.
+
+Test: loaded a save, wrote marker values into the live players (P0 dwords 0, 32, 71; P1 dword 2; P3 dword 5 = 0x7FFFFFFF), played a whole PvP fight (level-up, spoils scene) back to the board, checked the markers were intact, saved into a new slot (file grew to 6174 bytes vs 6100 for a save without stash), killed the game, relaunched, loaded that slot: every marker was back and player 2's block stayed empty. Zero dwords are not written, so unused stash costs nothing in the file; negative values (0x7FFFFFFF round-trips; the node stores a sign-extended 64-bit value).
+
+Still untested: a full day/week rollover, town and boss events, and a save with all 72 dwords set (file size and any load-time limits). Saves made by an exe without the hooks load fine in an exe with them (missing keys are skipped), and vice versa the extra keys are ignored.
