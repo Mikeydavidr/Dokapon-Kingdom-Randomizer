@@ -251,6 +251,11 @@ Static scan of every instruction that reads an item id (`.text` of the current e
     (Rust) with `+0xC3` = 1 (M Guard); a Level 10 start gave 23 with `+0xC3` = 4, so the other levels' offense spells (ids 1-5, Pickpocket only at level 1) are replaced too and their defense magic is kept.
     The panel was not opened to see the name; the id in memory is the same value that showed Rust when poked earlier. The Level 10-50 starts hold offense ids 1-5 by default, which are
     probably real damage spells: a Level 10 start with no patch is the likely way to get a Mirror/Athena's carrier test with a Magic-command spell.
+  - **The resumed autosave fight cannot test spells (2025-12-15):** in the autosave fight the I (magic) command always plays the same Fire pillar for 48 damage, whatever the attacker's `+0xC2` is
+    (0x01, 0x16 Pickpocket and the saved 0x17 Rust all gave the identical frame sequence), so the fight's battle character holds its spell from before the load and the player-struct byte is not
+    read again. Native Mirror on the shield (`+0x148` = 20) did not change the result: P2 ended 12/60 after P1's cast. That is the same "Fire ignores Mirror" outcome as before, and it says nothing
+    about carried Mirror or Athena's. A real test needs a fight that *starts* with the spell in the slot: a new Level 10 game (`new_game.py --level 10`, spell id 1), both players moved to one plain
+    space (`board.py goto`, `land`), then the fight. Not done yet.
   - **CORRECTION (2025-11-18, scripted harness test, Player 1 vs Player 2, both Knife + Wooden Shield + Crystal Choker):** Rust's first cast broke the defender's **shield** while their weapon was still
     equipped, and the second cast (the other way round) broke the **accessory** of the other player, again with a weapon and shield present. So the break order is NOT a fixed weapon, shield, accessory
     order. The earlier run (weapon x5 while a weapon existed, then shield x2, then accessory x2) is consistent with a *weighted random pick among the items that exist* (for example weapon most
