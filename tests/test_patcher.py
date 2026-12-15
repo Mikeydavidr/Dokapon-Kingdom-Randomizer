@@ -131,3 +131,13 @@ def test_save_probe_builds_on_the_vanilla_exe():
     data_at = apply_reader_probe(ps)
     out = ps.apply(Path(EXE).read_bytes())
     assert out[foff(HOOK)] == 0xE8 and ps.section[data_at:data_at + 12] == b"DKSTASHPROBE"
+
+
+@needs_exe
+def test_save_stash_hooks_build_on_the_vanilla_exe():
+    from dokapon_rando.save_stash import READER_TAIL, WRITER_TAIL, apply_stash_persistence
+    ps = PatchSet()
+    apply_stash_persistence(ps)
+    out = ps.apply(Path(EXE).read_bytes())
+    assert out[foff(WRITER_TAIL)] == 0xE8 and out[foff(READER_TAIL)] == 0xE8
+    assert out[foff(WRITER_TAIL) + 1:foff(WRITER_TAIL) + 5] != out[foff(READER_TAIL) + 1:foff(READER_TAIL) + 5]
