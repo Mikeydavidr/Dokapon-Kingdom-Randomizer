@@ -18,6 +18,7 @@ from .patcher import PatchSet
 
 HOOK = 0x1400AC10B                                         # mov dword [r14+0x1fc], eax    (the mGold store)
 HOOK_OLD = bytes.fromhex("41 89 86 FC 01 00 00")
+TAIL_HOOK, COOKIE_CHECK = 0x1400ACF2D, 0x1403F5710           # `call 0x1403F5710` just before the reader's epilogue (rcx = the cookie to compare)
 STRING_ASSIGN = 0x14002DCD0                                # (string*, const char*, length)
 DICT_INDEX = 0x140030970                                   # (map*, key string*) -> pointer to the value slot
 STRING_FREE = 0x14002DC70
@@ -26,7 +27,8 @@ SLOT = 32                                                  # data block: marker 
 RING = 128                                                 # the ring remembers the last 128 calls: (player struct pointer r14 u64, gold u32, pad u32)
 SLOTS_AT = 16 + 16 + RING * 16
 KEYS = (b"mGold", b"mStashT")
-CARRY_AT, CARRY_MARK = 0x4E0, 0x5A7A5B01                   # a free-looking spot at the end of the player struct (0x4E0..0x507 were zero in every player seen)
+CARRY_SPOTS = (0x270, 0x340, 0x400, 0x220, 0x4E0)          # candidate free spots in the player struct (zero in every player seen); marker = 0x5A7A5B00 + index
+CARRY_MARK = 0x5A7A5B00
 
 
 class _Asm:
@@ -109,8 +111,6 @@ def apply_reader_probe(ps: PatchSet) -> int:
     data_at = ps.place(MARKER + bytes(16 + RING * 16 + SLOT * len(KEYS)), align=16)
     a = _Asm(ps, ps.next_at())
     a.raw("418986FC010000")                                                                    # the original store
-    a.raw("41C786E0040000" + struct.pack("<I", CARRY_MARK).hex())                              # mov dword [r14+0x4E0], marker: does it reach the live player?
-    a.raw("41814E7800000080")                                                                  # or dword [r14+0x78], 0x80000000 (a field the loader fills BEFORE this point)
     a.raw("53 4883EC50")                                                                       # push rbx; sub rsp, 0x50 (shadow space + the key string)
     a.rip("8B1D", data_at + 16)                                                                # ebx = counter
     a.raw("89D9 83E17F C1E104")                                                                # ecx = (counter & 127) * 16
@@ -126,4 +126,12 @@ def apply_reader_probe(ps: PatchSet) -> int:
     assert at == a.at
     # the fixups were registered with offsets computed from a.at, which is where the code was placed
     ps.call(HOOK, HOOK_OLD, at, bytes.fromhex("6690"))
+    # the tail hook: the stack-cookie check at the end of the reader (every path reaches it), so the markers are written after every field was parsed
+    tail = bytearray(b"\x51")                                                                   # push rcx (the cookie value)
+    for i, spot in enumerate(CARRY_SPOTS):
+        tail += bytes.fromhex("41C786") + struct.pack("<II", spot, CARRY_MARK + i)              # mov dword [r14+spot], marker
+    tail += b"\x59\xE9" + bytes(4)                                                              # pop rcx; jmp cookie check (it returns to the reader's caller path as before)
+    tail_at = ps.place(bytes(tail))
+    ps.reach(tail_at + len(tail) - 4, COOKIE_CHECK)
+    ps.call(TAIL_HOOK, bytes.fromhex("E8") + struct.pack("<i", COOKIE_CHECK - (TAIL_HOOK + 5)), tail_at)
     return data_at

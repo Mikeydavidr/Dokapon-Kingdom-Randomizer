@@ -78,6 +78,9 @@ def calendar() -> tuple[int, int] | None:
 
 
 def find_base() -> int:
+    ptr = struct.unpack("<Q", read(exe_base() + RVA_STATE, 8).ljust(8, b"\0"))[0]      # the exe global points at the live state (a scan can find a stale copy after a load)
+    if ptr and read(ptr + 0x31A80 + 0x150 + 0x14, 13) == b"Wooden Shield\0" and read(ptr + 0x31A80 + 0x150 + 0x148, 1) == b"\x01":
+        return ptr
     needle, a, mbi = b"Wooden Shield\0", 0, MBI()
     while a < 0x7FFFFFFFFFFF and k.VirtualQueryEx(h, ctypes.c_void_p(a), ctypes.byref(mbi), ctypes.sizeof(mbi)):
         b, size = mbi.Base or 0, mbi.Size

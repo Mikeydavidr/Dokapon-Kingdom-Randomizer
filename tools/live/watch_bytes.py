@@ -1,6 +1,6 @@
 """Log which instructions of the RUNNING game touch a few bytes (hardware read/write watchpoints), to find the code behind a feature.
 
-usage: python watch_bytes.py <pid> <seconds> [--acc ID] [--player N] [--poff 0x3c,0xbe,..] [--writes] [--out FILE]
+usage: python watch_bytes.py <pid> <seconds> [--acc ID] [--player N] [--poff 0x3c,0xbe,..] [--addr HEX,HEX,..] [--writes] [--out FILE]
 Attaches as a debugger, watches (all threads, 1 byte each): the player's equipped accessory byte (+0xC0), the accessory's id byte
 (+0x140) and its chance byte (+0x139) in the item structs (see docs/item-records-and-effects.md section 3), and logs every hit as
 "seconds since start, watch, address of the next instruction (relative to the exe base)". Detaches cleanly at the end (the game is
@@ -22,8 +22,10 @@ ap.add_argument("--acc", type=lambda s: int(s, 0), default=0x13)
 ap.add_argument("--player", type=int, default=0)
 ap.add_argument("--player-byte", action="store_true", help="also watch the player's accessory byte (read every frame: slow)")
 ap.add_argument("--poff", default="", help="comma list of player-struct offsets to watch INSTEAD of the accessory bytes (e.g. 0x3c,0xbe,0xbf,0xc0); max 4")
+ap.add_argument("--addr", default="", help="comma list of absolute addresses (hex) to watch INSTEAD of the player/accessory bytes; max 4")
 ap.add_argument("--exec", default="", help="comma list of code VAs (hex) to break on at execution INSTEAD of data watches; max 4 in total")
 ap.add_argument("--writes", action="store_true", help="trigger on writes only (reads are ignored)")
+ap.add_argument("--regs", type=int, default=0, help="print rcx, rdx, r8 and the exe return-address candidates of the first N hits")
 ap.add_argument("--out", default=None)
 opts = ap.parse_args()
 
@@ -39,6 +41,8 @@ if args.player_byte:
 if opts.poff:
     targets = [(f"p{args.player}+{int(o, 0):#x}", base + PLAYERS + args.player * PLAYER_STRIDE + int(o, 0)) for o in opts.poff.split(",")][:4]
 exe = exe_base()
+if opts.addr:
+    targets = [(f"@{int(v, 16):#x}", int(v, 16)) for v in opts.addr.split(",")][:4]
 if opts.exec:
     targets = [(f"exec {v}", exe + int(v, 16) - 0x140000000) for v in opts.exec.split(",")][:4]
 print(f"B = {base:#x}; watching " + ", ".join(f"{n} @ {a:#x}" for n, a in targets))
@@ -50,7 +54,7 @@ k.SetThreadContext.argtypes = [wt.HANDLE, ctypes.c_void_p]
 k.SuspendThread.argtypes = [wt.HANDLE]
 k.ResumeThread.argtypes = [wt.HANDLE]
 k.CreateToolhelp32Snapshot.restype = wt.HANDLE
-CTX_SIZE, CTX_DEBUG = 1232, 0x100000 | 0x10 | 0x1       # CONTEXT_AMD64 | DEBUG_REGISTERS | CONTROL
+CTX_SIZE, CTX_DEBUG = 1232, 0x100000 | 0x10 | 0x1 | 0x2       # CONTEXT_AMD64 | DEBUG_REGISTERS | CONTROL
 
 
 def context():
@@ -112,6 +116,7 @@ tids = set(thread_ids())
 for t in tids:
     set_debug_regs(t, True)
 hits = collections.defaultdict(list)
+shown: list[str] = []
 t0 = time.time()
 ev = DebugEvent()
 try:
@@ -132,6 +137,12 @@ try:
                     for i, (name, _) in enumerate(targets):
                         if dr6 >> i & 1:
                             hits[(name, rip - exe)].append(time.time() - t0)
+                            if len(shown) < opts.regs:
+                                g = lambda off: ctypes.c_uint64.from_address(addr + off).value
+                                rsp = g(0x98)
+                                stack = read(rsp, 0x400)
+                                cands = [q for q in struct.unpack(f"<{len(stack) // 8}Q", stack[:len(stack) // 8 * 8]) if exe + 0x1000 <= q < exe + 0x44C000]
+                                shown.append(f"{name} rip {rip - exe + 0x140000000:#x} rcx {g(0x80):#x} rdx {g(0x88):#x} r8 {g(0xB8):#x} r9 {g(0xC0):#x} rsi {g(0xA8):#x} rdi {g(0xB0):#x} stack " + " ".join(f"{q - exe + 0x140000000:#x}" for q in cands[:8]))
                     ctypes.c_uint64.from_address(addr + 0x68).value = 0
                     ctypes.c_uint32.from_address(addr + 0x44).value |= 0x10000      # resume flag: step over an execute breakpoint
                     k.SetThreadContext(th, addr)
@@ -156,7 +167,7 @@ finally:
 lines = []
 for (name, rva), ts in sorted(hits.items(), key=lambda kv: (kv[0][0], kv[1][0])):
     lines.append(f"{name:17s} exe+{rva:#09x} (VA {0x140000000 + rva:#x})  x{len(ts):<5d} first {ts[0]:6.1f}s last {ts[-1]:6.1f}s")
-text = "\n".join(lines) or "no hits"
+text = "\n".join(lines + shown) or "no hits"
 print(text)
 if args.out:
     open(args.out, "w").write(text + "\n")
