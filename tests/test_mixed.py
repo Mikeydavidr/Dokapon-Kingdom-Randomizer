@@ -34,6 +34,20 @@ def test_dokapon_second_half_is_hooked():
     assert vanilla[o:o + 7] == bytes.fromhex("80B848010000 27") and b.exe[o] == 0xE8 and b.exe[o + 5:o + 7] == bytes.fromhex("6690")
 
 
+def test_start_offense_changes_the_two_default_magic_bytes():
+    from dokapon_rando import start_abilities as sa
+    vanilla = Path(EXE).read_bytes()
+    b = mixed.build(DAT, vanilla, cross_pool.MixedSettings(start_offense=sa.RUST), 7)
+    plain = mixed.build(DAT, vanilla, cross_pool.MixedSettings(), 7)
+    for va in sa.OFFENSE_SITES:
+        o = foff(va) + 6
+        assert vanilla[o] == sa.PICKPOCKET and plain.exe[o] == sa.PICKPOCKET and b.exe[o] == sa.RUST
+    for va, offense, defense in sa.LEVEL_SITES.values():
+        o = foff(va)
+        assert vanilla[o:o + 7] == sa.LEVEL_PREFIX and vanilla[o + 7:o + 9] == bytes([offense, defense])
+        assert b.exe[o + 7:o + 9] == bytes([sa.RUST, defense])               # only the offense byte of the word changes
+
+
 def test_patching_a_patched_exe_is_refused():
     vanilla = Path(EXE).read_bytes()
     b = mixed.build(DAT, vanilla, cross_pool.MixedSettings(), 1)

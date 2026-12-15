@@ -48,6 +48,7 @@ class MixedSettings:
     protect_own_odds: bool = True                     # also exclude the accessories above and every weapon that has a weapon effect
     always_proc: bool = False
     odds_range: tuple[int, int] | None = None
+    start_offense: int | None = None                  # offense magic id every new player starts with (None = the game's Pickpocket)
 
 
 @dataclass

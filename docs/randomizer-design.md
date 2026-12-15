@@ -241,7 +241,16 @@ Static scan of every instruction that reads an item id (`.text` of the current e
   - **Start-abilities mod rewritten (2025-11-17):** `dokapon_rando/start_abilities.py` now just changes the default offense magic. The game fills an empty `+0xC2` with 0x16 (Pickpocket) at
     `0x1401105C4` and `0x140110B34`; writing 23 into the last byte of those two instructions makes every new player start with Rust. No code cave, no bitset write (the old cave
     wrote the wrong bytes and probably caused the bald hairstyle; the vanilla game does not start bald). Defense magic and the Battle Skill are not touched (skill: see the skill-tree item).
-    Not yet played: the two sites are the ones that produced the starting Pickpocket and M Guard, which is why they should be the new-game fill.
+    (Played later, and these two sites turned out not to be the new-game fill: see the next bullet.)
+  - **Start-abilities played (2025-12-15): the first version did nothing, the fixed one works.** Installed into the mixed-pool exe (`mixed --start-offense 23`, `MixedSettings.start_offense`;
+    the patch touches other spots of .text, so it combines with the mixed pool) and started a new 2-player Level 1 game with `tools/live/new_game.py`: both players still had **Pickpocket**
+    (`+0xC2` = 0x16). Those two `mov byte [reg+0xC2], 0x16` sites are only a fallback for a human whose slot is empty. The real new-game fill is the new-player setup near `0x1402A1C60`, which
+    branches on the **starting level** (1, 10, 20, 30, 40, 50) and writes both magic bytes as one word: `mov word [rbx+0xC2], 0xDDOO` at `0x1402A1CC9` (level 1: 0x116 = Pickpocket + M Guard),
+    `0x1402A1CED` (10: 0x401), `0x1402A1D11` (20: 0x504), `0x1402A1D32` (30: 0x902), `0x1402A1D53` (40: 0x305), `0x1402A1D74` (50: 0xB03), each next to a per-level amount written to `+0x1FC`
+    (1000, 10000, 40000, 60000, 80000, 100000). `apply_start_abilities` now also patches the offense byte (8th byte) of those six words. Played: a Level 1 start gave both players `+0xC2` = 23
+    (Rust) with `+0xC3` = 1 (M Guard); a Level 10 start gave 23 with `+0xC3` = 4, so the other levels' offense spells (ids 1-5, Pickpocket only at level 1) are replaced too and their defense magic is kept.
+    The panel was not opened to see the name; the id in memory is the same value that showed Rust when poked earlier. The Level 10-50 starts hold offense ids 1-5 by default, which are
+    probably real damage spells: a Level 10 start with no patch is the likely way to get a Mirror/Athena's carrier test with a Magic-command spell.
   - **CORRECTION (2025-11-18, scripted harness test, Player 1 vs Player 2, both Knife + Wooden Shield + Crystal Choker):** Rust's first cast broke the defender's **shield** while their weapon was still
     equipped, and the second cast (the other way round) broke the **accessory** of the other player, again with a weapon and shield present. So the break order is NOT a fixed weapon, shield, accessory
     order. The earlier run (weapon x5 while a weapon existed, then shield x2, then accessory x2) is consistent with a *weighted random pick among the items that exist* (for example weapon most

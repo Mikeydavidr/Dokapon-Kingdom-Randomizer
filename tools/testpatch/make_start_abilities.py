@@ -1,7 +1,7 @@
 """Build a hex mod that changes the offense magic every new player starts with (default Pickpocket 0x16; Rust is 23).
 
 usage: python make_start_abilities.py <mod folder> [vanilla DkkStm.exe] [--spell ID]
-Writes <mod>/Hex/start_abilities.hex (two one-byte edits). Install with Connect Mod Installer like the other hex mods.
+Writes <mod>/Hex/start_abilities.hex (eight one-byte edits). Install with Connect Mod Installer like the other hex mods.
 See dokapon_rando/start_abilities.py for what it changes; the offense-magic slot is verified live, the start-of-game fill is not yet tested.
 """
 import argparse

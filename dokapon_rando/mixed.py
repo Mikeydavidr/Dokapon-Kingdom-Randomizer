@@ -10,6 +10,7 @@ as a patcher.PatchSet in `patch_set`. Patched spots in .text:
   * the attack side (weapon effects, function 0x140178C50) is hooked the same way: its "weapon present, read id, range check, table" head
     becomes a call to attack_kind's lookup, and the 21 first-roll compares call its odds routine. The weapons' own effects then roll against
     their record's chance byte too, which the builder fills with the vanilla odds.
+`settings.start_offense` also changes the starting offense magic (start_abilities.py; one-byte edits elsewhere in .text).
 Not combined with the weapon-effect or shield-effect patches (the shield patch uses site A; the weapon patch shares chance bytes).
 """
 import random
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import cross_pool, patcher
-from . import weapon_effects
+from . import start_abilities, weapon_effects
 from .attack_kind import AttackHelper
 from .cross_kind import Helper
 from .gamefile import FILE_NAME, GameFile
@@ -35,7 +36,7 @@ ATTACK_TABLE_OLD = bytes.fromhex("410FB68404389E1700")
 NOP9, NOP12, NOP11 = bytes.fromhex("660F1F840000000000"), bytes.fromhex("660F1F840000000000 0F1F00"), bytes.fromhex("0F1F840000000000 0F1F00")
 
 
-def patch_set(helper: Helper, odds: bool = True, attack: AttackHelper | None = None) -> PatchSet:
+def patch_set(helper: Helper, odds: bool = True, attack: AttackHelper | None = None, start_offense: int | None = None) -> PatchSet:
     """The code patch as a description (see patcher.py): the section with both helpers and the hooks into the game's code."""
     ps = PatchSet("mixed pool")
     at = ps.place(helper.blob)
@@ -56,12 +57,15 @@ def patch_set(helper: Helper, odds: bool = True, attack: AttackHelper | None = N
         for eff in weapon_effects.EFFECTS.values():
             if eff.roll_va is not None:
                 ps.call(eff.roll_va - 2, bytes.fromhex("2BC86683F9") + bytes([eff.vanilla_odds]), at + attack.odds_at)
+    if start_offense is not None:
+        start_abilities.apply_start_abilities(None, ps, start_offense)                            # other spots of .text, so it combines
     return ps
 
 
-def patch_exe(vanilla: bytes | bytearray, helper: Helper, odds: bool = True, attack: AttackHelper | None = None) -> bytearray:
+def patch_exe(vanilla: bytes | bytearray, helper: Helper, odds: bool = True, attack: AttackHelper | None = None,
+              start_offense: int | None = None) -> bytearray:
     """The vanilla exe with the section appended and the dispatchers hooked. Raises if any patched spot is not vanilla."""
-    return patch_set(helper, odds, attack).apply(vanilla)
+    return patch_set(helper, odds, attack, start_offense).apply(vanilla)
 
 
 @dataclass
@@ -81,7 +85,7 @@ def build(dat: str | Path, vanilla_exe: bytes, settings: cross_pool.MixedSetting
         return "always" if result.odds[(kind, item)] > 100 else f"{result.odds[(kind, item)]}%"
     log = ([f"{kind} {names[kind].get(item, item)}: {EFFECTS[e].name} ({when(kind, item)})" for kind, item, e in sorted(result.placed)]
            + [f"{kind} {names[kind].get(item, item)}: attack effect '{weapon_effects.EFFECTS[c].short}' ({when(kind, item)})" for kind, item, c in sorted(result.attack_placed)])
-    return MixedBuild(patch_exe(vanilla_exe, result.helper(), attack=result.attack_helper()), game, result, log)
+    return MixedBuild(patch_exe(vanilla_exe, result.helper(), attack=result.attack_helper(), start_offense=settings.start_offense), game, result, log)
 
 
 def _names(game: GameFile) -> dict[str, dict[int, str]]:
