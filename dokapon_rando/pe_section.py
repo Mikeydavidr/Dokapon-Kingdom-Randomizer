@@ -9,14 +9,15 @@ import struct
 
 NAME = b".dkmod\0\0"
 CHARACTERISTICS = 0x60000020          # code, executable, readable
+WRITABLE = 0x80000000                 # added when the section also holds data that the code changes
 
 
 def _align(v: int, a: int) -> int:
     return (v + a - 1) // a * a
 
 
-def append_section(vanilla: bytes | bytearray, content: bytes) -> tuple[bytearray, int]:
-    """-> (patched exe, the new section's RVA)."""
+def append_section(vanilla: bytes | bytearray, content: bytes, writable: bool = False) -> tuple[bytearray, int]:
+    """-> (patched exe, the new section's RVA). `writable` makes the section read/write/execute (data that the patched code stores into)."""
     d = vanilla
     pe = struct.unpack_from("<I", d, 0x3C)[0]
     nsec = struct.unpack_from("<H", d, pe + 6)[0]
@@ -43,5 +44,5 @@ def append_section(vanilla: bytes | bytearray, content: bytes) -> tuple[bytearra
     out += content + b"\0" * (raw_size - len(content))
     struct.pack_into("<H", out, pe + 6, nsec + 1)
     struct.pack_into("<I", out, opt + 56, _align(new_rva + len(content), sec_align))     # SizeOfImage
-    out[header:header + 40] = NAME + struct.pack("<IIIIIIHHI", len(content), new_rva, raw_size, new_raw, 0, 0, 0, 0, CHARACTERISTICS)
+    out[header:header + 40] = NAME + struct.pack("<IIIIIIHHI", len(content), new_rva, raw_size, new_raw, 0, 0, 0, 0, CHARACTERISTICS | (WRITABLE if writable else 0))
     return out, new_rva

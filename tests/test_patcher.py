@@ -105,3 +105,29 @@ def test_slack_must_be_empty_and_the_hex_mod_equals_the_applied_patch():
     bad.slack(0x1000, b"\xC3")                             # real code, not slack
     with pytest.raises(ValueError):
         bad.apply(vanilla)
+
+
+@needs_exe
+def test_section_can_be_writable_and_reach_text_addresses():
+    """`writable` sets the write flag on the new section; `reach` fills a rel32 with the displacement to a .text address."""
+    ps = PatchSet()
+    ps.writable = True
+    at = ps.place(b"\xE8\0\0\0\0\xC3")
+    ps.reach(at + 1, 0x14002DCD0)
+    out = ps.apply(Path(EXE).read_bytes())
+    pe = struct.unpack_from("<I", out, 0x3C)[0]
+    nsec = struct.unpack_from("<H", out, pe + 6)[0]
+    header = pe + 24 + struct.unpack_from("<H", out, pe + 20)[0] + 40 * (nsec - 1)
+    rva, raw = struct.unpack_from("<I", out, header + 12)[0], struct.unpack_from("<I", out, header + 20)[0]
+    assert struct.unpack_from("<I", out, header + 36)[0] == 0xE0000020
+    rel = struct.unpack_from("<i", out, raw + at + 1)[0]
+    assert 0x140000000 + rva + at + 5 + rel == 0x14002DCD0
+
+
+@needs_exe
+def test_save_probe_builds_on_the_vanilla_exe():
+    from dokapon_rando.save_probe import HOOK, apply_reader_probe
+    ps = PatchSet()
+    data_at = apply_reader_probe(ps)
+    out = ps.apply(Path(EXE).read_bytes())
+    assert out[foff(HOOK)] == 0xE8 and ps.section[data_at:data_at + 12] == b"DKSTASHPROBE"

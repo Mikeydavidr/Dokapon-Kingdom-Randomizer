@@ -50,7 +50,17 @@ class PatchSet:
     name: str = "patch"
     section: bytearray = field(default_factory=bytearray)
     edits: list[Edit] = field(default_factory=list)
+    writable: bool = False                   # the section also holds data the code writes (read/write/execute)
+    fixups: list[tuple[int, int]] = field(default_factory=list)   # (offset of a rel32 field in the section, the .text VA it must reach)
     _slack_mapped: bool = False
+
+    def next_at(self, align: int = 16) -> int:
+        """The offset the next `place` with this alignment will return."""
+        return (len(self.section) + align - 1) // align * align
+
+    def reach(self, section_offset: int, target_va: int) -> None:
+        """The rel32 at `section_offset` (inside the section) becomes the displacement to `target_va`, once the section's address is known."""
+        self.fixups.append((section_offset, target_va))
 
     def place(self, blob: bytes, align: int = 16) -> int:
         """Append `blob` to the new section; returns its offset in the section."""
@@ -101,7 +111,11 @@ class PatchSet:
                 raise ValueError(f"{self.name}: unexpected bytes at {e.where} (not the vanilla exe, or already patched?)")
         if not self.section:
             return self._write(bytearray(vanilla), 0)
-        out, rva = append_section(vanilla, bytes(self.section))
+        _, rva = append_section(vanilla, bytes(self.section), self.writable)      # the address does not depend on the content
+        content = bytearray(self.section)
+        for off, target in self.fixups:
+            struct.pack_into("<i", content, off, target - (BASE + rva + off + 4))
+        out, rva = append_section(vanilla, bytes(content), self.writable)
         return self._write(out, BASE + rva)
 
     def _write(self, out: bytearray, section_va: int) -> bytearray:
