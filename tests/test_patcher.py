@@ -158,14 +158,14 @@ def test_equipment_stash_hook_builds_on_the_vanilla_exe():
 
 
 @needs_exe
-def test_equipment_swap_hooks_the_equip_page_and_needs_a_writable_section():
-    from dokapon_rando.equip_stash import GIVE, PAGE_CALL, SKILL_SITE, apply_all
+def test_stash_tab_hooks_the_item_bag():
     from dokapon_rando.save_stash import apply_stash_persistence
+    from dokapon_rando.stash_tab import apply_all
     ps = PatchSet()
     apply_stash_persistence(ps)
     apply_all(ps)
     assert ps.writable
     vanilla = Path(EXE).read_bytes()
-    out = ps.apply(vanilla)
-    for site in (GIVE, PAGE_CALL, SKILL_SITE):
+    out = ps.apply(vanilla)                                 # refuses when any edit site does not hold the expected bytes
+    for site in (0x14022D7A0, 0x14022BF90, 0x14022D3BE, 0x14022D3FD, 0x14022CDF0, 0x14022B1BA):
         assert out[foff(site)] == 0xE8 and out[foff(site):foff(site) + 5] != vanilla[foff(site):foff(site) + 5]

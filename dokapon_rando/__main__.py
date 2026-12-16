@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> None:
     mx.add_argument("--odds-range", default="", help="random odds per carrier, e.g. 20-60")
     mx.add_argument("--skill-tree", choices=("shuffle", "random"), default=None, help="change which Battle Skills the classes give at job levels 1 and 3")
     mx.add_argument("--start-offense", type=int, default=None, help="offense magic id every new player starts with (default Pickpocket 22; Rust 23)")
-    mx.add_argument("--stash", action="store_true", help="keep replaced equipment and magic and swap them back from the Data screen (keys 1-5 on EQUIP); key 1 on the second STATS page changes the Battle Skill (keyboard only)")
+    mx.add_argument("--stash", action="store_true", help="keep replaced equipment and magic; a Stash tab in the item bag (past Magic) swaps them and the Battle Skill back")
     mx.add_argument("--install-to", default=None, help="also copy the exe and data file into this game folder (keeps the originals, see `restore`)")
     args = ap.parse_args(argv)
 

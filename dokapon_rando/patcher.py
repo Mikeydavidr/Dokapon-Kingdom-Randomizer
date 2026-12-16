@@ -87,6 +87,12 @@ class PatchSet:
             raise ValueError(f"call at {va:#x}: {len(old)} bytes to overwrite, {len(pad)} of padding")
         self.edits.append(Edit(foff(va), bytes(old), lambda base: b"\xE8" + struct.pack("<i", base + target - (va + 5)) + pad, va))
 
+    def jump(self, va: int, old: bytes, target: int, opcode: bytes = b"\xE9") -> None:
+        """Point the jump at `va` (`opcode` + rel32: E9, or 0F 8x for a conditional one) at section+target."""
+        if len(old) != len(opcode) + 4:
+            raise ValueError(f"jump at {va:#x}: {len(old)} bytes for a {len(opcode) + 4}-byte jump")
+        self.edits.append(Edit(foff(va), bytes(old), lambda base: opcode + struct.pack("<i", base + target - (va + len(old))), va))
+
     def slack(self, rva: int, code: bytes) -> None:
         """Put `code` in the unused end of .text (the zero padding after its virtual size; the first call also maps it).
         The spot must still be zero in the vanilla exe."""

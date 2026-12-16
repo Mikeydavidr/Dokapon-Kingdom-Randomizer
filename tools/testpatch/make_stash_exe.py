@@ -1,14 +1,14 @@
 """Build the vanilla exe plus the stash features into one file for in-game tests.
 
 usage: python tools/testpatch/make_stash_exe.py OUT.exe [--listing]
-Applies save_stash (persistence of the spare player block) and equip_stash (capture and swap keys). `--listing` prints the new section's disassembly.
+Applies save_stash (persistence of the spare player block) and stash_tab (capture and the item bag's Stash tab). `--listing` prints the new section's disassembly.
 """
 import argparse
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from dokapon_rando.equip_stash import apply_all  # noqa: E402
+from dokapon_rando.stash_tab import apply_all  # noqa: E402
 from dokapon_rando.patcher import PatchSet  # noqa: E402
 from dokapon_rando.save_stash import apply_stash_persistence  # noqa: E402
 

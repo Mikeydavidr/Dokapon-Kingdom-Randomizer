@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import cross_pool, patcher
 from . import cpk as cpk_module
-from . import equip_stash, save_stash, skill_tree, start_abilities, weapon_effects
+from . import save_stash, skill_tree, start_abilities, stash_tab, weapon_effects
 from .attack_kind import AttackHelper
 from .cross_kind import Helper
 from .gamefile import FILE_NAME, GameFile
@@ -63,7 +63,7 @@ def patch_set(helper: Helper, odds: bool = True, attack: AttackHelper | None = N
         start_abilities.apply_start_abilities(None, ps, start_offense)                            # other spots of .text, so it combines
     if stash:
         save_stash.apply_stash_persistence(ps)
-        equip_stash.apply_all(ps)
+        stash_tab.apply_all(ps)
     return ps
 
 
@@ -100,8 +100,7 @@ def build(dat: str | Path, vanilla_exe: bytes, settings: cross_pool.MixedSetting
            + [f"{kind} {names[kind].get(item, item)}: attack effect '{weapon_effects.EFFECTS[c].short}' ({when(kind, item)})" for kind, item, c in sorted(result.attack_placed)]
            + skill_log)
     if settings.stash:
-        log.append("stash: replaced gear and magic are kept; on Data > EQUIP press 1 weapon, 2 shield, 3 accessory, 4 attack magic, 5 defense magic; "
-                   "on the second Data > STATS page press 1 to change the Battle Skill among those unlocked")
+        log.append("stash: replaced gear and magic are kept; open the item bag and use the tab buttons to go past Magic to the Stash tab")
     exe = patch_exe(vanilla_exe, result.helper(), attack=result.attack_helper(), start_offense=settings.start_offense, stash=settings.stash)
     return MixedBuild(exe, game, vanilla_dat, result, log)
 
