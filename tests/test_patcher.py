@@ -141,3 +141,17 @@ def test_save_stash_hooks_build_on_the_vanilla_exe():
     out = ps.apply(Path(EXE).read_bytes())
     assert out[foff(WRITER_TAIL)] == 0xE8 and out[foff(READER_TAIL)] == 0xE8
     assert out[foff(WRITER_TAIL) + 1:foff(WRITER_TAIL) + 5] != out[foff(READER_TAIL) + 1:foff(READER_TAIL) + 5]
+
+
+@needs_exe
+def test_equipment_stash_hook_builds_on_the_vanilla_exe():
+    import struct
+    from dokapon_rando.equip_stash import GIVE, GIVE_FIRST, apply_equipment_stash
+    ps = PatchSet()
+    apply_equipment_stash(ps)
+    vanilla = Path(EXE).read_bytes()
+    assert vanilla[foff(GIVE):foff(GIVE) + 5] == GIVE_FIRST
+    out = ps.apply(vanilla)
+    assert out[foff(GIVE)] == 0xE8
+    rel = struct.unpack_from("<i", out, foff(GIVE) + 1)[0]
+    assert GIVE + 5 + rel > 0x140000000 + 0x600000         # the stub lives in the appended section, not in .text
