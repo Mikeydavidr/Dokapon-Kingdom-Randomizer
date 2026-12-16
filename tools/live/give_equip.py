@@ -23,9 +23,9 @@ BLOCK_AT = 0x338
 
 
 def stash(n):
-    d = struct.unpack("<7I", read(player_addr(b, n) + BLOCK_AT, 28))
+    d = struct.unpack("<11I", read(player_addr(b, n) + BLOCK_AT, 44))
     out = []
-    for kind, lo, hi in (("weapons", 0, 3), ("shields", 3, 5), ("accessories", 5, 7)):
+    for kind, lo, hi in (("weapons", 0, 3), ("shields", 3, 5), ("accessories", 5, 7), ("attack magic", 7, 8), ("defense magic", 8, 9), ("skills", 9, 11)):
         bits = [i * 32 + k for i, w in enumerate(d[lo:hi]) for k in range(32) if w >> k & 1]
         out.append(f"{kind} {bits}")
     return "; ".join(out)
@@ -36,8 +36,10 @@ def show():
         ctrl = struct.unpack("<I", read(player_addr(b, n) + 0x70, 4))[0]
         if ctrl:
             continue
-        w, s, a = read(player_addr(b, n) + 0xBE, 3)
-        print(f"player {n}: worn weapon {w:#04x} shield {s:#04x} accessory {a:#04x} | stash {stash(n)}")
+        w, s, a, _, om, dm = read(player_addr(b, n) + 0xBE, 6)
+        cls = struct.unpack("<I", read(player_addr(b, n) + 0x64, 4))[0]
+        skill = read(player_addr(b, n) + 0x7E + 6 * cls, 1)[0]
+        print(f"player {n}: worn weapon {w:#04x} shield {s:#04x} accessory {a:#04x} magic {om:#04x}/{dm:#04x} class {cls} skill {skill} | stash {stash(n)}")
 
 
 if action == "show":
@@ -45,7 +47,7 @@ if action == "show":
     raise SystemExit
 if action == "clear":
     for n in range(4):
-        write(player_addr(b, n) + BLOCK_AT, bytes(28))
+        write(player_addr(b, n) + BLOCK_AT, bytes(44))
     show()
     raise SystemExit
 

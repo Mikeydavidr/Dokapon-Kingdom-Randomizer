@@ -155,3 +155,17 @@ def test_equipment_stash_hook_builds_on_the_vanilla_exe():
     assert out[foff(GIVE)] == 0xE8
     rel = struct.unpack_from("<i", out, foff(GIVE) + 1)[0]
     assert GIVE + 5 + rel > 0x140000000 + 0x600000         # the stub lives in the appended section, not in .text
+
+
+@needs_exe
+def test_equipment_swap_hooks_the_equip_page_and_needs_a_writable_section():
+    from dokapon_rando.equip_stash import GIVE, PAGE_CALL, SKILL_SITE, apply_all
+    from dokapon_rando.save_stash import apply_stash_persistence
+    ps = PatchSet()
+    apply_stash_persistence(ps)
+    apply_all(ps)
+    assert ps.writable
+    vanilla = Path(EXE).read_bytes()
+    out = ps.apply(vanilla)
+    for site in (GIVE, PAGE_CALL, SKILL_SITE):
+        assert out[foff(site)] == 0xE8 and out[foff(site):foff(site) + 5] != vanilla[foff(site):foff(site) + 5]

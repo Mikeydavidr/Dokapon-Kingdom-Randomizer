@@ -562,4 +562,14 @@ Still untested: a full day/week rollover, town and boss events, and a save with 
 
 **Capture hook.** The routine's first instruction (`mov [rsp+0x10], rbx`, five bytes) becomes a call to a stub (the displaced move now at `[rsp+0x18]`). For a human and type 1..3 with a non-zero new id different from a non-zero worn id, the stub sets the old id's bit in the player's stash bitmap: weapons 96 bits, shields 64, accessories 64 = 7 dwords at the start of the spare block `player + 0x338` that save_stash.py already persists. Granting id 0 (a removal) is not captured. Tested live with `give_equip.py` (calls the routine on a remote thread): weapon, shield, accessory swaps each added the old id; the same piece again and a removal added nothing.
 
-Not yet done: the swap UI (cycle the worn piece through the stash; the Data > EQUIP page, which shows weapon, shield, accessory and the two battle skills, is display-only and a natural place), whether real shop purchases and pickups all go through this routine (expected: seven callers; check with an exec breakpoint during a purchase), and the stash for skills and magic.
+#### Swap side and skills (2026-12-15, `mixed --stash`)
+
+**In the game (keyboard only, `USER32!GetKeyState`, one action per press):**
+- Data > EQUIP: `1` weapon, `2` shield, `3` accessory, `4` offensive magic, `5` defensive magic. Each wears the next member, in id order and wrapping, of {worn} + {stash}; the one taken off enters the stash.
+- Data > STATS, second page (Job / Field Skill / Battle Skill): `1` gives the next Battle Skill the player has unlocked: Charge, every class's first skill at job level 1 and second at job level 3 (read from the live class structs, so a shuffled skill tree is followed), plus any skill swapped away from. The Field Skill stays with the class.
+
+**Hooks:** EQUIP page `0x140239BE0`, at its `call 0x1402383D0` (`0x140239C23`, rbx = the player shown); STATS second page `0x140239560`, at `0x1402395A9` (r9 = the player shown). Capture now covers give types 1, 2, 3, 6, 7. Stash bitmaps in the persisted block `player + 0x338`: weapons +0 (3 dwords), shields +12, accessories +20, offensive magic +28, defensive magic +32, skills +36 (2 dwords).
+
+**Tested in play** (with `give_equip.py` as the source of new gear and a memory poke of the job level to unlock the Warrior skills): all five EQUIP keys, the skill cycle Charge > Chakra > ???? > Charge, the number keys doing nothing on the battle command ring and Information panel, Chakra usable in a fight, and weapon and magic stash surviving save, restart and load.
+
+**Not verified:** gear received from a real shop, pickup or steal (all expected to go through the give routine); whether a shop pays a trade-in for the piece being replaced, which would give both the money and the piece; whether any screen shows another player's Data page (the keys act on whoever is shown); controllers (no support). Each stash holds one of each id, not counts.

@@ -50,6 +50,7 @@ class MixedSettings:
     odds_range: tuple[int, int] | None = None
     skill_tree: str | None = None                     # 'shuffle' or 'random': which Battle Skills the classes give (skill_tree.py)
     start_offense: int | None = None                  # offense magic id every new player starts with (None = the game's Pickpocket)
+    stash: bool = False                               # keep replaced gear and magic; swap them and the Battle Skill from the Data screen (equip_stash.py)
 
 
 @dataclass

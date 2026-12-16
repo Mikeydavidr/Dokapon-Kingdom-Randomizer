@@ -76,6 +76,7 @@ def main(argv: list[str] | None = None) -> None:
     mx.add_argument("--odds-range", default="", help="random odds per carrier, e.g. 20-60")
     mx.add_argument("--skill-tree", choices=("shuffle", "random"), default=None, help="change which Battle Skills the classes give at job levels 1 and 3")
     mx.add_argument("--start-offense", type=int, default=None, help="offense magic id every new player starts with (default Pickpocket 22; Rust 23)")
+    mx.add_argument("--stash", action="store_true", help="keep replaced equipment and magic and swap them back from the Data screen (keys 1-5 on EQUIP); key 1 on the second STATS page changes the Battle Skill (keyboard only)")
     mx.add_argument("--install-to", default=None, help="also copy the exe and data file into this game folder (keeps the originals, see `restore`)")
     args = ap.parse_args(argv)
 
@@ -87,7 +88,8 @@ def main(argv: list[str] | None = None) -> None:
         attack_fx = tuple(range(22)) if args.attack_effects == "all" else tuple(int(x) for x in args.attack_effects.split(",") if x)
         s = MixedSettings(effects=shield_fx, attack_effects=attack_fx, keep_weapon_effects=not args.no_keep_weapon_effects, copies=args.copies,
                           kinds=tuple(k for k in args.kinds.split(",") if k), keep_shield_effects=args.keep_shield_effects,
-                          always_proc=args.always_proc, odds_range=_range(args.odds_range), start_offense=args.start_offense, skill_tree=args.skill_tree)
+                          always_proc=args.always_proc, odds_range=_range(args.odds_range), start_offense=args.start_offense, skill_tree=args.skill_tree,
+                          stash=args.stash)
         b = mixed.build(args.dat, Path(args.exe).read_bytes(), s, args.seed)
         print("\n".join(b.log))
         print("wrote", mixed.write_mod(b, args.out))
